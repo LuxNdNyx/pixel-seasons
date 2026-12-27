@@ -1,0 +1,5 @@
+{
+  "name": "pixel-winter",
+  "owner": { "name": "LuxNdNyx" },
+  "plugins": [{ "name": "pixel-winter", "source": "./" }]
+}
