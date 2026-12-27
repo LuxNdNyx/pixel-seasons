@@ -23,3 +23,7 @@ In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add 
 ## Change it
 
 Colors, text size and message boxes are in `hooks/register.tsx`. The scene is one SVG in `hooks/scene.ts`.
+
+## License
+
+[MIT](LICENSE), except `hooks/make-colors.js` and `hooks/make-colors.d.ts`, which are helper files copied unchanged from Claude Code.
