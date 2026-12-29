@@ -1,5 +1,5 @@
 {
-  "name": "pixel-winter",
+  "name": "pixel-seasons",
   "owner": { "name": "LuxNdNyx" },
-  "plugins": [{ "name": "pixel-winter", "source": "./" }]
+  "plugins": [{ "name": "pixel-seasons", "source": "./" }]
 }

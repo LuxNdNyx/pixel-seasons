@@ -1,4 +1,4 @@
-# Pixel Winter ❄️
+# Pixel Seasons 🦊
 
 ![A pixel-art village by a frozen lake at night, with snowy mountains, an aurora and two foxes](art/preview.jpg)
 
@@ -41,23 +41,32 @@ The theme draws in the Claude desktop and mobile apps, not in the terminal, and 
 At the prompt of a terminal session:
 
 ```
-/plugin install pixel-winter --marketplace LuxNdNyx/pixel-winter
+/plugin install pixel-seasons --marketplace LuxNdNyx/pixel-seasons
 ```
 
 From a shell:
 
 ```
-claude plugin install pixel-winter --marketplace LuxNdNyx/pixel-winter
+claude plugin install pixel-seasons --marketplace LuxNdNyx/pixel-seasons
 ```
 
 If your version doesn't know `--marketplace`, use two steps:
 
 ```
-claude plugin marketplace add LuxNdNyx/pixel-winter
-claude plugin install pixel-winter@pixel-winter
+claude plugin marketplace add LuxNdNyx/pixel-seasons
+claude plugin install pixel-seasons@pixel-seasons
 ```
 
-In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `LuxNdNyx/pixel-winter`, then **Add plugin**.
+In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `LuxNdNyx/pixel-seasons`, then **Add plugin**.
+
+### If you had Pixel Winter
+
+This theme used to be called `pixel-winter`. Remove the old one, then install the new one as above:
+
+```
+claude plugin uninstall pixel-winter@pixel-winter
+claude plugin marketplace remove pixel-winter
+```
 
 ## Change it
 
