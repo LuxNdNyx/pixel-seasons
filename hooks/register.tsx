@@ -4,6 +4,7 @@ import { makeColors } from './make-colors.js'
 import { NEW_YEAR } from './new-year'
 import { SCENE } from './scene'
 import { SPRING } from './spring'
+import { SUMMER } from './summer'
 
 const winter = makeColors({
   label: 'Pixel winter',
@@ -43,12 +44,31 @@ const spring = makeColors({
   },
 })
 
-const problems = [...winter.problems, ...spring.problems]
+const summer = makeColors({
+  label: 'Pixel summer',
+  only: 'dark',
+  roles: { accent: '#6fd3c4', danger: '#ff8a70', success: '#a5d17a', warning: '#ffcf6b', pro: '#c3b0f0' },
+  dark: {
+    gray: {
+      anchors: {
+        'surface-0': '#0f2233',
+        'surface-1': '#152b3f',
+        'surface-2': '#1b354a',
+        'surface-3': '#203b51',
+        'text-primary': '#fff8e6',
+        'text-secondary': '#e8dfc6',
+        'text-muted': '#c3ccb6',
+      },
+    },
+  },
+})
+
+const problems = [...winter.problems, ...spring.problems, ...summer.problems]
 
 // See-through and borderless, so the scene shows behind the words.
 const block = { radius: 0, borderWidth: 0, paddingX: 10, paddingY: 6, shadow: 'none' } as const
 
-type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring'
+type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring' | 'pixel-summer'
 
 const SCENES: Record<SceneName, { source: string; alt: string }> = {
   'pixel-winter': {
@@ -63,17 +83,22 @@ const SCENES: Record<SceneName, { source: string; alt: string }> = {
     source: SPRING,
     alt: 'A pixel-art spring dawn: cherry trees in bloom around a village, ducklings on the lake and a fox kit chasing a butterfly',
   },
+  'pixel-summer': {
+    source: SUMMER,
+    alt: 'A pixel-art summer dusk: fireflies over a village and a small beach, a leggy young fox leaping after one',
+  },
 }
 
 // Name a scene here to see it on any day; null lets the date choose.
 const PREVIEW: SceneName | null = null
 
-/** New Year runs from December 31 to January 3, spring from March to May; winter fills the rest for now. */
+/** New Year runs from December 31 to January 3, spring from March to May, summer from June to August; winter fills the rest for now. */
 function sceneFor(day: Date): SceneName {
   const month = day.getMonth()
   const date = day.getDate()
   if ((month === 11 && date === 31) || (month === 0 && date <= 3)) return 'pixel-new-year'
-  return month >= 2 && month <= 4 ? 'pixel-spring' : 'pixel-winter'
+  if (month >= 2 && month <= 4) return 'pixel-spring'
+  return month >= 5 && month <= 7 ? 'pixel-summer' : 'pixel-winter'
 }
 
 /** One look per palette: the shapes and type stay, the colors follow the season. */
@@ -94,6 +119,8 @@ function look(colors: ThemeSetArgs['colors'], ink: { words: string; tool: string
 const COLD = look(winter.theme, { words: '#f3f9ff', tool: '#c9dcf2', heading: '#ffcf6b', mine: '#0b102699', yours: '#7a2f3ab3' })
 const BLOOM = look(spring.theme, { words: '#fff5f8', tool: '#ecd6e4', heading: '#ffd27a', mine: '#1a1230a6', yours: '#8a3463b8' })
 
+const DUSK = look(summer.theme, { words: '#fff8e6', tool: '#e8dfc6', heading: '#ffcf6b', mine: '#0b1c2ca6', yours: '#8a4a28c0' })
+
 // A fireside in the snow. Silent until the person turns the theme's sound on.
 const SOUND: ThemeSound = {
   ambience: {
@@ -111,20 +138,6 @@ const SOUND: ThemeSound = {
   },
 }
 
-let worn: SceneName | undefined
-
-/** Puts on the scene for today, unless it is already on. */
-async function dress($: EngineInterface) {
-  const scene = PREVIEW ?? sceneFor(new Date(await $.clock.now()))
-  if (scene === worn) return
-  worn = scene
-  const isSpring = scene === 'pixel-spring'
-  const args: ThemeSetArgs = { ...(isSpring ? BLOOM : COLD), backdrop: { scene, glass: false } }
-  // A build that takes no sound refuses the whole set, so try again without it.
-  const set = await $.theme.set({ ...args, sound: isSpring ? BIRDSONG : SOUND }).catch(() => $.theme.set(args))
-  if (!set.isDrawn) $.ui.status(set.reason)
-}
-
 // Spring: a stream, a breeze and a few birds.
 const BIRDSONG: ThemeSound = {
   ambience: {
@@ -137,6 +150,41 @@ const BIRDSONG: ThemeSound = {
     ],
   },
   cues: SOUND.cues,
+}
+
+// Summer: crickets, water against the jetty and now and then a frog.
+const CRICKETS: ThemeSound = {
+  ambience: {
+    reverb: 0.25,
+    layers: [
+      { wave: 'brown', drone: true, gain: 0.1, pan: 0.2, filter: { type: 'lowpass', hz: 380 }, tremolo: { hz: 0.14, depth: 0.6 } },
+      { wave: 'sine', notes: [4100, 4350], scatter: 0.9, gain: 0.025, pan: -0.5, attack: 0.03, release: 0.4, tremolo: { hz: 24, depth: 1 } },
+      { wave: 'sine', notes: [3700, 3900], scatter: 0.5, gain: 0.02, pan: 0.6, attack: 0.03, release: 0.5, tremolo: { hz: 19, depth: 1 } },
+      { wave: 'triangle', notes: [165, 185], scatter: 0.05, glide: 3, gain: 0.05, pan: 0.3, attack: 0.02, release: 0.2, tremolo: { hz: 28, depth: 0.8 } },
+    ],
+  },
+  cues: SOUND.cues,
+}
+
+const WEAR: Record<SceneName, { look: ThemeSetArgs; sound: ThemeSound }> = {
+  'pixel-winter': { look: COLD, sound: SOUND },
+  'pixel-new-year': { look: COLD, sound: SOUND },
+  'pixel-spring': { look: BLOOM, sound: BIRDSONG },
+  'pixel-summer': { look: DUSK, sound: CRICKETS },
+}
+
+let worn: SceneName | undefined
+
+/** Puts on the scene for today, unless it is already on. */
+async function dress($: EngineInterface) {
+  const scene = PREVIEW ?? sceneFor(new Date(await $.clock.now()))
+  if (scene === worn) return
+  worn = scene
+  const { look: colors, sound } = WEAR[scene]
+  const args: ThemeSetArgs = { ...colors, backdrop: { scene, glass: false } }
+  // A build that takes no sound refuses the whole set, so try again without it.
+  const set = await $.theme.set({ ...args, sound }).catch(() => $.theme.set(args))
+  if (!set.isDrawn) $.ui.status(set.reason)
 }
 
 export const register: Register = on => {

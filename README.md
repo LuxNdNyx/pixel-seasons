@@ -18,7 +18,13 @@ From December 31 to January 3 the village celebrates: slow fireworks glint on th
 
 From March to May the snow melts and the cherry trees bloom. A fox kit chases a butterfly, ducklings cross the lake, and the app's colors turn plum and pink. The optional sounds become a stream and birdsong.
 
-Summer and autumn are not painted yet, so winter fills the rest of the year.
+## Summer
+
+![The same village at dusk, with fireflies, a small beach and a leggy young fox](art/summer.jpg)
+
+From June to August the sun sets behind the mountains and fireflies come out. The kit has grown into a leggy teenager that leaps after one and misses. The app's colors turn deep teal, and the optional sounds become crickets and quiet water.
+
+Autumn is not painted yet, so winter fills those months.
 
 ## Where it shows
 
@@ -49,7 +55,7 @@ In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add 
 
 ## Change it
 
-Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year` or `spring`. It writes an SVG, which the matching file in `hooks/` holds as a string.
+Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year`, `spring` or `summer`. It writes an SVG, which the matching file in `hooks/` holds as a string.
 
 ## License
 
