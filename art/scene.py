@@ -1,0 +1,448 @@
+import random, math, sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+from px import *
+
+R = random.Random(29)
+out = []
+add = out.append
+lerp = lambda a, b, t: a + (b - a) * t
+
+# ---------- sky ----------
+sky = ['#080d22', '#0a1129', '#0d1631', '#101c3a', '#142345', '#192b51', '#1f345e', '#27406c', '#324d7b']
+edges = [26, 50, 73, 95, 116, 136, 155, 173]
+y0 = 0
+for i, c in enumerate(sky):
+    y1 = edges[i] if i < len(edges) else 205
+    add(f'<path fill="{c}" d="M0 {y0}h{W}v{y1 - y0}h-{W}z"/>')
+    if i:
+        p = sky[i]
+        for k, (dy, den) in enumerate([(-7, 1), (-5, 1), (-4, 2), (-3, 2), (-2, 2), (-1, 3)]):
+            add(dither(y0 + dy, p, den, (k * 2) % 4 if den != 2 else k % 2))
+    y0 = y1
+
+# milky dust and stars
+L = Layer(); n = noise2(5, 26, 14)
+for _ in range(1500):
+    x = R.randrange(W); y = R.randrange(150)
+    band = abs((y - 20) - (x - 150) * .28)
+    if R.random() < max(0, 1 - band / 34) * .55 * n(x, y):
+        L.px(x, y, R.choice(['#1c2a55', '#26376a', '#33467c']))
+for _ in range(150):
+    x, y = R.randrange(W), int(R.random() ** 1.4 * 165)
+    L.px(x, y, R.choice(['#4a5f96', '#6d84bb', '#9fb5e0', '#dfe9ff', '#ffe9c4']))
+add(L)
+for g in range(3):
+    L = Layer()
+    for _ in range(8):
+        L.px(R.randrange(W), R.randrange(130), '#ffffff')
+    for _ in range(2):
+        x, y = R.randrange(20, W - 20), R.randrange(16, 95)
+        L.rect(x - 2, y, 5, 1, '#6d84bb'); L.rect(x, y - 2, 1, 5, '#6d84bb')
+        L.rect(x - 1, y, 3, 1, '#c9d8fa'); L.rect(x, y - 1, 1, 3, '#c9d8fa'); L.px(x, y, '#ffffff')
+    add(L.svg(f'class="t" style="animation-delay:-{g * 3}s"'))
+
+# ---------- aurora: curtains made of rays, in three groups that shimmer apart ----------
+def curtain(seed, base, amp, tall, cols, op):
+    a, b, c = noise(seed, 70), noise(seed + 1, 9), noise(seed + 2, 34)
+    groups = [Layer() for _ in range(3)]
+    for x in range(0, W, 4):
+        y = base + (a(x) - .5) * 2 * amp + math.sin(x / 38 + seed) * 5
+        power = max(0, c(x) * 1.5 - .3)
+        t = int(tall * (.35 + .8 * b(x)) * min(1, power + .15))
+        if t < 5: continue
+        g = groups[(x // 4 * 7 // 5) % 3]
+        cut = [.12, .34, .62, 1]; prev = 0
+        for q, col in zip(cut, cols):
+            v = int(t * q)
+            g.rect(x, y - v, 4, v - prev, col); prev = v
+        g.rect(x, y, 4, 1, cols[1]); g.rect(x + 1, y + 1, 2, 2, cols[2])
+    for i, g in enumerate(groups):
+        add(g.svg(f'class="n" opacity="{op}" style="animation-delay:-{i * 5 + seed % 7}s"'))
+curtain(11, 72, 20, 46, ['#8df5c4', '#46c99a', '#2f8f95', '#4a559f'], .34)
+curtain(41, 102, 16, 36, ['#7fe6d0', '#3aa99f', '#3a6fa5', '#5a4a9c'], .24)
+
+# ---------- moon ----------
+mx, my, mr = 78, 52, 13
+for r, o in ((38, .03), (30, .04), (23, .06), (17, .09)):
+    L = Layer(); L.disc(mx, my, r, '#cfe0ff'); add(L.svg(f'opacity="{o}"'))
+L = Layer(); L.disc(mx, my, mr, '#f6f0d8')
+for j in range(-mr, mr + 1):
+    for i in range(-mr, mr + 1):
+        if (mx + i, my + j) in L.p:
+            d = math.hypot(i + 5, j + 5)
+            if d > 15 or (d > 13.5 and (i + j) % 2): L.px(mx + i, my + j, '#cfc6a6')
+            elif d > 11.5 or (d > 10 and (i + j) % 2): L.px(mx + i, my + j, '#e6dfc1')
+            elif d < 4: L.px(mx + i, my + j, '#fffbea')
+for x, y, w, h in [(-7, -3, 4, 3), (-6, -4, 2, 1), (1, 2, 5, 3), (2, 5, 3, 1), (-3, 6, 3, 2), (3, -7, 3, 2), (-1, -2, 2, 1), (7, -1, 2, 2)]:
+    L.rect(mx + x, my + y, w, h, '#d3caa9'); L.rect(mx + x, my + y, w, 1, '#bdb38f')
+add(L)
+
+# shooting star, resting unseen
+L = Layer()
+for i in range(16): L.px(300 - i * 2, 30 - i, ['#ffffff', '#dfe9ff', '#9fb5e0', '#6d84bb'][min(3, i // 4)]); L.px(299 - i * 2, 30 - i, ['#ffffff', '#c9d8fa', '#8ba1d2', '#566ca3'][min(3, i // 4)])
+add(L.svg('class="z" opacity="0"'))
+
+# ---------- mountains ----------
+def mountains(peaks, base, pal, snow, seed, rough=5):
+    lit, mid, shade, slit, smid, sshade = pal
+    n1, n2, jag = noise(seed, 5), noise(seed + 1, 17), noise(seed + 2, 2.6)
+    tex = noise2(seed + 3, 10, 14)
+    rr = random.Random(seed)
+    L = Layer()
+    # tall peaks first; each lower one stands in front with its own slope
+    for px, py, sl, sr in sorted(peaks, key=lambda p: p[1]):
+        ridge, x, drift = {}, float(px), rr.choice([-.25, .2, .3])
+        for y in range(int(py) - 9, base + 1):
+            x += drift + rr.choice([-1, 0, 0, 1]) * .9
+            if rr.random() < .08: drift = -drift * rr.uniform(.6, 1.3)
+            ridge[y] = x
+        for x in range(W):
+            near = min(1, abs(x - px) / 14)
+            top = int(py + abs(x - px) * (sl if x < px else sr) + ((n1(x + py * 9) - .5) * rough + (n2(x + py * 9) - .5) * rough * 2) * near)
+            line = py + snow * (.75 + .5 * n2(x)) + (jag(x) - .5) * snow * .7
+            for y in range(top, base):
+                e = x - ridge.get(y, px)
+                t = tex(x + (y * .6 if e < 0 else -y * .6), y)
+                if e < 0: tone = 0 if t < .6 else 1
+                elif e < 3 + t * 6: tone = 1
+                else: tone = 2 if t < .7 else 1
+                white = y < line + (6 if tone == 0 else 0) or y - top < 1
+                L.px(x, y, (slit, smid, sshade)[tone] if white else (lit, mid, shade)[tone])
+    add(L)
+
+def fog(y, c, op, rows=9):
+    s = ''.join(dither(y + k, c, 1 if k < 3 else 2 if k < 6 else 3, k * 2 % 4 if k < 3 or k > 5 else k % 2) for k in range(rows))
+    add(f'<g opacity="{op}">{s}</g>')
+
+mountains([(-10, 128, .5, .55), (92, 136, .6, .5), (170, 112, .62, .7), (238, 126, .6, .6), (306, 100, .66, .62), (392, 122, .6, .55), (470, 112, .6, .6)],
+          200, ['#2d4270', '#283b67', '#22335c', '#7f98c8', '#6079ac', '#465d92'], 24, 3, 4)
+fog(176, '#3d5688', .55, 12)
+mountains([(28, 146, .62, .66), (128, 158, .55, .6), (206, 142, .7, .62), (276, 156, .6, .6), (350, 138, .66, .7), (440, 144, .62, .6)],
+          206, ['#34508a', '#2b4377', '#203462', '#d6e4fa', '#a3bbe3', '#6883b8'], 19, 17, 6)
+fog(192, '#46639a', .5, 10)
+
+# ---------- woods ----------
+FIR = dict(lit='#2f6a5e', mid='#1f4f4c', dark='#153a3e', snow='#e8f2ff', snow2='#a9c3ea', trunk='#3a2a2c')
+FAR = dict(lit='#25426f', mid='#25426f', dark='#1c3460', snow='#6480b6', snow2='#456299', trunk='#1a2a4c')
+MID = dict(lit='#2a5a66', mid='#1f4757', dark='#173648', snow='#bcd0f0', snow2='#7c97c9', trunk='#2a2536')
+NEAR = dict(lit='#1c3f4a', mid='#14303d', dark='#0d2230', snow='#9db6e2', snow2='#5f7ab0', trunk='#20182a')
+
+def fir(L, cx, base, h, half, pal, seed=0, snowy=.5):
+    rr = random.Random(seed * 77 + cx * 13 + h)
+    tiers = max(3, h // 8)
+    trunk = max(2, h // 11)
+    L.rect(cx - max(1, half // 9), base - trunk - 1, max(2, half // 4), trunk + 1, pal['trunk'])
+    top = base - h; body = h - trunk
+    ys = [top + int(body * (i / tiers) ** .92) for i in range(tiers + 1)]
+    for t in range(tiers - 1, -1, -1):
+        a, b = ys[t], ys[t + 1] + (2 if t < tiers - 1 else 0)
+        w0 = half * t / tiers * .5; w1 = half * (t + 1) / tiers
+        for y in range(a, b):
+            q = (y - a) / max(1, b - a - 1)
+            w = lerp(w0, w1, q ** .85)
+            wl = int(w + rr.random() * 1.3); wr = int(w + rr.random() * 1.3)
+            for x in range(cx - wl, cx + wr + 1):
+                e = (x - cx) / max(1, w)
+                c = 'lit' if e < -.35 else 'mid' if e < .3 else 'dark'
+                if q > .82 and e > -.7: c = 'dark'
+                if y == a and t: c = 'dark'
+                L.px(x, y, pal[c])
+        # snow lying on each bough
+        for x in range(cx - int(w1), cx + int(w1) + 1):
+            e = abs(x - cx) / max(1, w1)
+            if rr.random() < .25 + snowy * .8:
+                y = int(lerp(a, b - 1, min(1, max(0, (e * w1 - w0) / max(1, w1 - w0))) ** 1.1))
+                thick = 1 + (rr.random() < .5 and h > 24)
+                for k in range(thick):
+                    if (x, y + k) in L.p: L.px(x, y + k, pal['snow' if x < cx + w1 * .25 else 'snow2'])
+    L.px(cx, top - 1, pal['snow']); L.px(cx, top, pal['snow'])
+
+ground = lambda x: int(214 - 11 * math.exp(-((x - 70) / 62) ** 2) - 12 * math.exp(-((x - 408) / 66) ** 2) + 1.6 * math.sin(x / 17))
+L = Layer()
+for x in range(-2, W + 4, 5):
+    h = 13 + R.randrange(9); fir(L, x + R.randrange(3), ground(min(W - 1, max(0, x))) - 1, h, h // 4 + 1, FAR, x, -.16)
+add(L)
+fog(203, '#3a5890', .45, 7)
+L = Layer()
+for x, h in [(134, 24), (147, 30), (159, 21), (196, 18), (212, 25), (224, 20), (268, 22), (281, 28), (296, 19), (318, 25), (331, 32), (343, 23), (48, 40), (36, 34), (112, 36), (450, 38), (462, 44), (392, 34)]:
+    fir(L, x, ground(x) + 1, h, int(h * .27) + 1, MID if h < 30 else FIR, x)
+add(L)
+
+# ---------- snowfield and frozen lake ----------
+L = Layer(); n = noise2(9, 30, 5); e1 = noise(61, 12)
+for x in range(W):
+    g = ground(x)
+    for y in range(g, H):
+        d = y - g; t = n(x, y)
+        c = '#4c659a' if d < 13 + 5 * e1(x) else '#425a8d' if d < 30 + 6 * e1(x + 99) else '#384f80'
+        if t > .75 and d > 3: c = '#5872a8'
+        if t < .22 and d > 3: c = '#3d5487' if d < 24 else '#334876'
+        L.px(x, y, c)
+    L.px(x, g, '#e4eefc'); L.px(x, g + 1, '#a9c0e6')
+    if e1(x) > .4: L.px(x, g + 2, '#7891c4')
+lx, ly, la, lb = 236, 227, 82, 9
+wob = noise(77, 11)
+for y in range(ly - lb, ly + lb + 1):
+    half = la * math.sqrt(max(0, 1 - ((y - ly) / lb) ** 2)) + (wob(y * 9) - .5) * 14
+    for x in range(int(lx - half), int(lx + half) + 1):
+        c = '#2b4274'
+        if y < ly - lb + 4: c = '#22365f'
+        elif (y * 3 + x // 9) % 7 == 0 and wob(x + y * 31) > .5: c = '#3d5a94'
+        L.px(x, y, c)
+    L.px(int(lx - half), y, '#8ba6d6'); L.px(int(lx + half), y, '#8ba6d6')
+    if y == ly + lb: L.rect(lx - half, y, half * 2, 1, '#9db6e2')
+for x, y, w in [(190, 224, 17), (200, 226, 9), (221, 229, 24), (232, 231, 11), (262, 223, 13), (270, 225, 20), (205, 232, 8), (246, 220, 9)]:
+    L.rect(x, y, w, 1, '#6f8fca'); L.rect(x + 3, y, w // 2, 1, '#b9cff4')
+for x, y in [(212, 221), (213, 222), (214, 222), (215, 223), (216, 223), (217, 224), (217, 225), (218, 226), (252, 228), (253, 227), (254, 227), (255, 226), (256, 226), (257, 225)]:
+    L.px(x, y, '#54729f')
+add(L)
+GL = []  # warm pools of light, drawn over the snow
+
+# ---------- village ----------
+SN = ['#f4f9ff', '#cfe0f8', '#9db6e2']
+V = Layer(); glow = Layer(); win = Layer(); smoke = []
+
+def window(x, y, w, h):
+    V.rect(x - 1, y - 1, w + 2, h + 2, '#2e1a18')
+    for j in range(h):
+        for i in range(w):
+            V.px(x + i, y + j, '#fff3bd' if (i < w - 2 and j < h // 2) else '#ffd06a' if j < h - 1 else '#f5a642')
+    V.rect(x + w // 2, y, 1, h, '#7c4a24'); V.rect(x, y + h // 2, w, 1, '#7c4a24')
+    V.rect(x - 1, y + h + 1, w + 2, 1, SN[0]); V.rect(x - 1, y - 2, w + 2, 1, '#6d4330')
+    win.rect(x, y, w, h, '#ff8a3c')
+    GL.append((x + w // 2, y + h // 2, w + 3))
+
+def logs(x, y, w, h, pal=('#8a5638', '#6e4129', '#51301f')):
+    for j in range(h):
+        c = pal[0] if j % 4 == 0 else pal[1] if j % 4 < 3 else pal[2]
+        V.rect(x, y + j, w, 1, c)
+    for _ in range(w * h // 26): V.rect(x + R.randrange(max(1, w - 3)), y + R.randrange(h) // 4 * 4 + 1, 2, 1, pal[2])
+    for j in range(0, h, 4):
+        V.rect(x - 1, y + j, 2, 3, pal[0]); V.px(x - 1, y + j + 1, '#c78a5a')
+        V.rect(x + w - 1, y + j, 2, 3, pal[2]); V.px(x + w, y + j + 1, pal[0])
+    V.rect(x, y, w, 2, '#3a2118')
+
+def chimney(x, y, h):
+    V.rect(x, y, 6, h, '#7b5450')
+    for j in range(h):
+        for i in range(6):
+            if j % 3 == 2: V.px(x + i, y + j, '#5b3a3a')
+            elif (i + (j // 3 % 2) * 2) % 4 == 3: V.px(x + i, y + j, '#5b3a3a')
+        V.px(x + 5, y + j, '#4a2f33')
+    V.rect(x - 1, y - 1, 8, 1, SN[1]); V.rect(x, y - 2, 6, 1, SN[0])
+    smoke.append((x + 2, y - 4))
+
+def slab(x, y, w, h, over=4):
+    """A long side of roof, thick with snow."""
+    for j in range(h):
+        k = int(over * j / (h - 1)); a = x - k; b = w + 2 * k
+        for i in range(b):
+            c = SN[0] if j < h * .55 else SN[1]
+            if j >= h - 2: c = SN[2]
+            if i > b * .7 and j > 1: c = SN[1] if j < h * .6 else SN[2]
+            if j in (h // 2, h // 2 + 1) and (i * 7 + j) % 11 < 4: c = SN[1]
+            V.px(a + i, y + j, c)
+    for i in range(0, w + 2 * over, 1):
+        if (i * 5) % 7 in (0, 3): V.rect(x - over + i, y + h, 1, 1 + (i * 3) % 4, '#dbe9ff' if i % 2 else SN[2])
+    V.rect(x, y - 1, w, 1, '#ffffff')
+
+def door(x, y, w, h, c, d, wreath=True):
+    V.rect(x - 1, y - 1, w + 2, h + 1, '#2e1a18'); V.rect(x, y, w, h, c); V.rect(x + w - 1, y, 1, h, d); V.rect(x + w // 2, y, 1, h, d)
+    V.px(x + w - 2, y + h // 2 + 1, '#ffd06a')
+    if wreath:
+        for i, j in [(0, -1), (1, 0), (0, 1), (-1, 0), (-1, -1), (1, 1), (1, -1), (-1, 1)]: V.px(x + w // 2 + i, y + 3 + j, '#3f9a5f')
+        V.px(x + w // 2, y + 4, '#e8555c')
+    V.rect(x - 2, y + h, w + 4, 1, SN[1])
+
+# left: the big log cabin
+bx, by = 60, 208
+chimney(bx + 28, by - 41, 14)
+logs(bx, by - 18, 38, 18)
+slab(bx + 1, by - 34, 36, 17, 5)
+window(bx + 4, by - 12, 7, 7); window(bx + 27, by - 12, 7, 7); door(bx + 16, by - 13, 7, 13, '#3f6f95', '#2c5475')
+# lit dormer
+V.rect(bx + 14, by - 31, 11, 9, '#6e4129'); window(bx + 17, by - 29, 5, 5)
+for k in range(6): V.rect(bx + 19 - k - 1, by - 36 + k, 2 * k + 3, 1, SN[0] if k < 4 else SN[1])
+# wood pile
+for j in range(3):
+    for i in range(4 - j): V.rect(bx + 41 + i * 3 + j, by - 2 - j * 3, 3, 3, '#8a5638'); V.px(bx + 42 + i * 3 + j, by - 1 - j * 3, '#d9a06c')
+V.rect(bx + 43, by - 9, 7, 1, SN[0]); V.rect(bx + 41, by - 6, 1, 1, SN[0])
+
+# right: gabled house, clock tower, small cabin
+gx, gy = 356, 208
+chimney(gx + 21, gy - 36, 14)
+V.rect(gx, gy - 17, 28, 17, '#8d4a3f')
+for j in range(0, 17, 3): V.rect(gx, gy - 17 + j, 28, 1, '#74382f')
+V.rect(gx + 26, gy - 17, 2, 17, '#5d2b27')
+for k in range(17):
+    w = int(k * 1.06) + 1; V.rect(gx + 14 - w, gy - 34 + k, 2 * w, 1, '#8d4a3f' if k % 3 else '#74382f')
+    for s in (-1, 1):
+        x = gx + 14 + s * (w + 1) - (1 if s > 0 else 2)
+        V.rect(x - (2 if s < 0 else 0), gy - 36 + k, 4, 2, SN[0] if s < 0 else SN[1]); V.px(x + (1 if s < 0 else 0), gy - 34 + k, SN[2])
+V.rect(gx + 12, gy - 37, 4, 2, '#ffffff')
+for i in range(0, 28, 7): V.rect(gx + i, gy - 17, 1, 17, '#5d2b27')
+window(gx + 11, gy - 27, 6, 6); window(gx + 3, gy - 12, 6, 6); window(gx + 20, gy - 12, 5, 6); door(gx + 11, gy - 11, 6, 11, '#2f7a58', '#1f5a40')
+
+tx, ty = 393, 204
+V.rect(tx, ty - 38, 15, 38, '#8f97ad')
+for j in range(38):
+    for i in range(15):
+        c = '#8790a8'
+        if i < 3: c = '#a9b2c8'
+        if i > 10: c = '#646c88'
+        if j % 4 == 3 or (i + (j // 4 % 2) * 3) % 6 == 5: c = '#5c6480' if i > 10 else '#757e98'
+        V.px(tx + i, ty - 38 + j, c)
+V.rect(tx - 1, ty - 39, 17, 2, SN[1]); V.rect(tx - 1, ty - 40, 17, 1, SN[0])
+for k in range(20):
+    w = int(k * .42) + 1; V.rect(tx + 7 - w + (0), ty - 60 + k, w, 1, SN[0]); V.rect(tx + 7, ty - 60 + k, w + 1, 1, '#6f8cc0' if k % 4 else SN[2])
+V.rect(tx + 7, ty - 65, 1, 5, '#ffd06a'); V.rect(tx + 6, ty - 63, 3, 1, '#ffd06a')
+V.disc(tx + 7, ty - 30, 4, '#5a3a28'); V.disc(tx + 7, ty - 30, 3, '#fff0b8'); V.rect(tx + 7, ty - 32, 1, 3, '#3a2430'); V.rect(tx + 7, ty - 30, 3, 1, '#3a2430')
+GL.append((tx + 7, ty - 30, 8))
+window(tx + 6, ty - 21, 4, 7); door(tx + 5, ty - 9, 5, 9, '#6b3a2a', '#4d281d', False)
+
+cx, cy = 418, 210
+chimney(cx + 5, cy - 32, 12)
+logs(cx, cy - 14, 26, 14, ('#7d5a48', '#634434', '#463026'))
+slab(cx + 1, cy - 26, 24, 13, 4)
+window(cx + 3, cy - 9, 6, 5); door(cx + 15, cy - 11, 6, 11, '#a8434a', '#7e2f38')
+
+# the village tree
+fx, fy = 344, 213
+fir(V, fx, fy, 34, 10, FIR, 5, .2)
+STAR = ['...y...', '...y...', '.yywyy.', '..ywy..', '.yy.yy.']
+V.art(fx - 3, fy - 39, STAR, {'y': '#ffd24d', 'w': '#fff8d8'})
+GL.append((fx, fy - 37, 7))
+add(V)
+bulbs = [Layer(), Layer(), Layer()]
+cols = ['#ff6b6b', '#ffd24d', '#7ff0a8', '#7cc4ff', '#ff9df0']
+k = 0
+for j in range(5, 31, 4):
+    for i in range(-int(j * .27), int(j * .27) + 1, 3):
+        bulbs[k % 3].px(fx + i + (j // 4 % 2), fy - 34 + j + (i % 2), cols[k % 5]); k += 1
+# strings between buildings
+wire = Layer()
+def string(x0, y0, x1, y1, sag):
+    global k
+    for x in range(x0, x1 + 1):
+        t = (x - x0) / (x1 - x0); y = int(lerp(y0, y1, t) + sag * 4 * t * (1 - t))
+        wire.px(x, y, '#18233f')
+        if (x - x0) % 4 == 2: bulbs[k % 3].rect(x, y + 1, 1, 2, cols[k % 5]); k += 1
+string(383, 190, 393, 186, 3); string(408, 184, 420, 188, 4); string(102, 191, 118, 189, 5)
+add(wire)
+
+# lamps, fence, snowman, sled
+P = Layer()
+def lamp(x, y):
+    P.rect(x, y - 20, 1, 20, '#141b33'); P.rect(x - 1, y - 1, 3, 1, '#141b33'); P.rect(x - 2, y - 25, 5, 5, '#141b33')
+    P.rect(x - 1, y - 24, 3, 4, '#ffe08a'); P.px(x, y - 23, '#fffbe6'); P.rect(x - 2, y - 26, 5, 1, SN[0]); P.px(x, y - 27, SN[0])
+    GL.append((x, y - 22, 9)); GL.append((x, y, 6))
+lamp(119, 214); lamp(389, 215)
+for x in range(24, 58, 7):
+    y = ground(x) + 8
+    P.rect(x, y - 7, 2, 7, '#5a3a2e'); P.rect(x, y - 8, 2, 1, SN[0])
+    if x < 50: P.rect(x + 2, y - 5, 5, 1, '#6e4a3a'); P.rect(x + 2, y - 2, 5, 1, '#4a2f28'); P.rect(x + 2, y - 6, 5, 1, SN[1])
+SNOWMAN = [
+    '.....kkkkkk.....', '.....kKkkkk.....', '.....kKkkkk.....', '.....rrrrrr.....', '...kkkkkkkkkk...', '....wwwwwwss....', '...wwewwewwss...', '...wwwwoowwss...',
+    '...wwwwwoooss...', '...wkwwwkwwss...', '....wkkkwwss....', '...rrrrrrrrRR...', '..wrrrrrrrrRRs..', '.wwwwwwwRrwwss..', 'bwwwwwkwRrwwwss.', '.bbwwwwwwRrwsssb', '.wwwwwwwwwwwssbs', '.wwwwwkwwwwwsss.', '.wwwwwwwwwwwsss.', '..wwwwwwwwwsss..', '...wwwwwwssss...']
+P.art(127, 206, SNOWMAN, {'k': '#141b33', 'K': '#2c3863', 'r': '#e0525a', 'R': '#a8343f', 'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'o': '#ff9a47', 'b': '#5a3a2e'})
+add(P)
+
+# rabbit by the woodpile
+B = Layer()
+B.art(110, 218, ['.w.w....', '.w.w....', '.www....', 'wewwww..', 'pwwwwww.', '.wwwwwsw', '.wswwss.'], {'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'p': '#ff9db0'})
+add(B.svg('class="h"'))
+
+# ---------- the fox ----------
+fpal = {'o': '#f0843a', 'O': '#ffa65c', 'd': '#c85f28', 'w': '#fff6ea', 's': '#dccfcd', 'k': '#2b1a22', 'n': '#1a1018', 'p': '#8a3f2a'}
+FOX = [
+    '..k....k................',
+    '..ok..ok................',
+    '..oOooOo................',
+    '.oOOOOooo...............',
+    '.oOeOOeoo...............',
+    'wwOOOOooooooooooo.......',
+    'nwwwOoooOOOOOOooooo.....',
+    '.wwwwoooOOOOOOoooood....',
+    '...wwwooooooooooooodd...',
+    '....wwwoooooooooooodd...',
+    '.....wwoooooddooooodd...',
+    '......oowww....ooodd....',
+    '......kd.kd.....kd.kd...',
+    '......kk.kk.....kk.kk...',
+    '......k..k......k..k....']
+fpal['e'] = '#1a1018'
+TA = ['.......ww.', '......wwws', '.....Owwws', '....OOowss', '...OOoood.', '..Oooood..', 'ooooood...', 'oooodd....', 'ood.......']
+TB = ['..........', '........ww', '......wwws', '.....Owwws', '....OOowss', '..OOoooss.', 'ooooood...', 'ooooodd...', 'ood.......']
+X, Y = 362, 214
+for i, (x, y) in enumerate([(392, 228), (398, 229), (405, 228), (412, 227), (420, 227), (428, 225), (437, 225), (446, 223)]):
+    S = Layer() if i == 0 else S
+    S.rect(x, y + (i % 2), 2, 1, '#33497a')
+add(S)
+F = Layer(); F.rect(X + 5, Y + 15, 19, 1, '#33497a'); F.art(X, Y, FOX, fpal); add(F)
+F = Layer(); F.art(X + 17, Y - 1, TA, fpal); add(F.svg('class="w1"'))
+F = Layer(); F.art(X + 17, Y - 1, TB, fpal); add(F.svg('class="w2" opacity="0"'))
+F = Layer(); F.px(X + 3, Y + 4, '#d9742f'); F.px(X + 6, Y + 4, '#d9742f'); add(F.svg('class="bl" opacity="0"'))
+
+# ---------- warm light ----------
+for scale, o in ((1.7, .06), (1.2, .08), (.8, .10)):
+    L = Layer()
+    for x, y, r in GL: L.disc(x, y, int(r * scale), '#ffb04d')
+    add(L.svg(f'opacity="{o}"'))
+L = Layer()
+for x, y, w in [(64, 209, 7), (87, 209, 7), (359, 209, 6), (376, 209, 5), (421, 211, 6)]:
+    for j in range(4): L.rect(x - j, y + j, w + j, 1, ['#d9a173', '#b98d7c', '#97808a', '#7a7592'][j])
+add(L)
+add(win.svg('class="fl" opacity=".12"'))
+for i, b in enumerate(bulbs): add(b.svg(f'class="b" style="animation-delay:-{i * 2}s"'))
+
+# smoke, one puff at a time
+for i, (x, y) in enumerate(smoke):
+    for j in range(3):
+        L = Layer(); L.disc(x + 1, y, 2 + (j == 1), '#8b9cc4'); L.rect(x, y - 1, 2, 1, '#aebcdd')
+        add(L.svg(f'class="s" opacity=".35" style="animation-delay:-{(j * 3 + i * 1.3):.1f}s"'))
+
+# ---------- close pines that frame the view ----------
+L = Layer()
+for x, b, h, w in [(-4, 262, 120, 32), (24, 268, 78, 21), (484, 264, 128, 34), (458, 270, 74, 20)]: fir(L, x, b, h, w, NEAR, h, .45)
+n = noise(91, 40)
+for x in range(W):
+    e = abs(x - W / 2) / (W / 2); y = int(262 - 14 * max(0, e - .45) - 5 * n(x))
+    for j in range(y, H): L.px(x, j, '#2c4070' if j > y + 3 else '#34497c')
+    L.px(x, y, '#90abda'); L.px(x, y + 1, '#5871a6')
+add(L)
+
+# ---------- snowfall ----------
+def snow(count, cls, colors, drift, size=1):
+    L = Layer()
+    for _ in range(count):
+        x, y = R.randrange(-drift, W + drift), R.randrange(H); c = R.choice(colors)
+        L.rect(x, y, size, size, c); L.rect(x + drift, y - H, size, size, c)
+    add(L.svg(f'class="{cls}"'))
+snow(120, 'f1', ['#6f88bd', '#8ba3d4'], 20)
+snow(75, 'f2', ['#c9d8f5', '#ffffff'], 45)
+snow(20, 'f3', ['#ffffff', '#e4eefc'], 80, 2)
+
+# hide what later solid layers cover
+hidden = set()
+for i in range(len(out) - 1, -1, -1):
+    if isinstance(out[i], Layer):
+        layer = out[i]; out[i] = layer.svg(hidden=hidden); hidden |= set(layer.p)
+
+css = (
+    '.t{animation:t 9s steps(6) infinite}.n{animation:n 15s steps(24) infinite}.b{animation:t 6s steps(5) infinite}'
+    '.z{animation:z 47s linear infinite}.fl{animation:fl 7s steps(6) infinite}.s{animation:s 9s steps(18) infinite}'
+    '.h{animation:h 13s steps(1) infinite}.w1{animation:w1 5s steps(1) infinite}.w2{animation:w2 5s steps(1) infinite}.bl{animation:bl 8s steps(1) infinite}'
+    '.f1{animation:f1 75s steps(270) infinite}.f2{animation:f2 48s steps(270) infinite}.f3{animation:f3 32s steps(270) infinite}'
+    '@keyframes t{50%{opacity:.35}}@keyframes n{50%{opacity:.08}}@keyframes fl{50%{opacity:.34}}'
+    '@keyframes z{0%,95%{opacity:0;transform:none}95.6%{opacity:1}98%,100%{opacity:0;transform:translate(110px,55px)}}'
+    '@keyframes s{0%{opacity:0;transform:none}15%{opacity:.45}100%{opacity:0;transform:translate(11px,-26px)}}'
+    '@keyframes h{0%,86%,90%,94%{transform:none}84%,88%,92%{transform:translateY(-2px)}}'
+    '@keyframes w1{0%,60%,80%{opacity:1}50%,70%,90%{opacity:0}}@keyframes w2{0%,60%,80%{opacity:0}50%,70%,90%{opacity:1}}'
+    '@keyframes bl{0%,97%{opacity:0}94%{opacity:1}}'
+    '@keyframes f1{to{transform:translate(-20px,270px)}}@keyframes f2{to{transform:translate(-45px,270px)}}@keyframes f3{to{transform:translate(-80px,270px)}}')
+svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">'
+       f'<style>{css}</style>{"".join(out)}</svg>')
+if __name__ == '__main__':
+    here = os.path.dirname(os.path.abspath(__file__))
+    open(os.path.join(here, 'scene.svg'), 'w').write(svg)
+    print('length', len(svg), 'paths', svg.count('<path'), 'sizes', [(i, len(o)) for i, o in enumerate(out) if len(o) > 2500])
