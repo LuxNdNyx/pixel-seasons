@@ -2,14 +2,17 @@ import random, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from px import *
 
-NEW_YEAR = 'new-year' in sys.argv[1:]  # the same village, with fireworks and the fox's family
+MODE = sys.argv[1] if len(sys.argv) > 1 else 'winter'  # winter, new-year or spring
+NEW_YEAR = MODE == 'new-year'  # the same village, with fireworks and the fox's family
+SPRING = MODE == 'spring'  # dawn, cherry blossom and a kit with big ears
+COLD = not SPRING
 R = random.Random(29)
 out = []
 add = out.append
 lerp = lambda a, b, t: a + (b - a) * t
 
 # ---------- sky ----------
-sky = ['#080d22', '#0a1129', '#0d1631', '#101c3a', '#142345', '#192b51', '#1f345e', '#27406c', '#324d7b']
+sky = ['#1f1b3f', '#2b2350', '#3b2c62', '#513772', '#6e4580', '#8f5688', '#b16b8d', '#d18690', '#eaa895'] if SPRING else ['#080d22', '#0a1129', '#0d1631', '#101c3a', '#142345', '#192b51', '#1f345e', '#27406c', '#324d7b']
 edges = [26, 50, 73, 95, 116, 136, 155, 173]
 y0 = 0
 for i, c in enumerate(sky):
@@ -23,16 +26,18 @@ for i, c in enumerate(sky):
 
 # milky dust and stars
 L = Layer(); n = noise2(5, 26, 14)
-for _ in range(1500):
+for _ in range(1500 if COLD else 0):
     x = R.randrange(W); y = R.randrange(150)
     band = abs((y - 20) - (x - 150) * .28)
     if R.random() < max(0, 1 - band / 34) * .55 * n(x, y):
         L.px(x, y, R.choice(['#1c2a55', '#26376a', '#33467c']))
-for _ in range(150):
+for _ in range(150 if COLD else 0):
     x, y = R.randrange(W), int(R.random() ** 1.4 * 165)
     L.px(x, y, R.choice(['#4a5f96', '#6d84bb', '#9fb5e0', '#dfe9ff', '#ffe9c4']))
+if SPRING:
+    for _ in range(34): L.px(R.randrange(W), int(R.random() ** 1.6 * 70), R.choice(['#6a5a96', '#9a86c0', '#e8d8f0']))
 add(L)
-for g in range(3):
+for g in range(3 if COLD else 0):
     L = Layer()
     for _ in range(8):
         L.px(R.randrange(W), R.randrange(130), '#ffffff')
@@ -59,24 +64,46 @@ def curtain(seed, base, amp, tall, cols, op):
         g.rect(x, y, 4, 1, cols[1]); g.rect(x + 1, y + 1, 2, 2, cols[2])
     for i, g in enumerate(groups):
         add(g.svg(f'class="n" opacity="{op}" style="animation-delay:-{i * 5 + seed % 7}s"'))
-if not NEW_YEAR: curtain(11, 72, 20, 46, ['#8df5c4', '#46c99a', '#2f8f95', '#4a559f'], .34)
-if not NEW_YEAR: curtain(41, 102, 16, 36, ['#7fe6d0', '#3aa99f', '#3a6fa5', '#5a4a9c'], .24)
+if MODE == 'winter': curtain(11, 72, 20, 46, ['#8df5c4', '#46c99a', '#2f8f95', '#4a559f'], .34)
+if MODE == 'winter': curtain(41, 102, 16, 36, ['#7fe6d0', '#3aa99f', '#3a6fa5', '#5a4a9c'], .24)
 
 # ---------- moon ----------
-mx, my, mr = 78, 52, 13
-for r, o in ((38, .03), (30, .04), (23, .06), (17, .09)):
-    L = Layer(); L.disc(mx, my, r, '#cfe0ff'); add(L.svg(f'opacity="{o}"'))
-L = Layer(); L.disc(mx, my, mr, '#f6f0d8')
-for j in range(-mr, mr + 1):
+mx, my, mr = (78, 52, 13) if COLD else (86, 127, 17)
+for r, o in ((38, .03), (30, .04), (23, .06), (17, .09)) if COLD else ((74, .05), (56, .06), (41, .08), (30, .10), (21, .16)):
+    L = Layer(); L.disc(mx, my, r, '#cfe0ff' if COLD else '#ffd9a8'); add(L.svg(f'opacity="{o}"'))
+L = Layer(); L.disc(mx, my, mr, '#f6f0d8' if COLD else '#ffe0a0')
+if SPRING:
+    L.disc(mx, my - 2, mr - 4, '#fff0c0')
+    for k, w in ((3, 1), (7, 2), (11, 2)):
+        for x, y in [q for q in L.p if 0 <= q[1] - my - k < w]: L.px(x, y, '#ffb87c')
+for j in range(-mr, mr + 1) if COLD else ():
     for i in range(-mr, mr + 1):
         if (mx + i, my + j) in L.p:
             d = math.hypot(i + 5, j + 5)
             if d > 15 or (d > 13.5 and (i + j) % 2): L.px(mx + i, my + j, '#cfc6a6')
             elif d > 11.5 or (d > 10 and (i + j) % 2): L.px(mx + i, my + j, '#e6dfc1')
             elif d < 4: L.px(mx + i, my + j, '#fffbea')
-for x, y, w, h in [(-7, -3, 4, 3), (-6, -4, 2, 1), (1, 2, 5, 3), (2, 5, 3, 1), (-3, 6, 3, 2), (3, -7, 3, 2), (-1, -2, 2, 1), (7, -1, 2, 2)]:
+for x, y, w, h in [] if SPRING else [(-7, -3, 4, 3), (-6, -4, 2, 1), (1, 2, 5, 3), (2, 5, 3, 1), (-3, 6, 3, 2), (3, -7, 3, 2), (-1, -2, 2, 1), (7, -1, 2, 2)]:
     L.rect(mx + x, my + y, w, h, '#d3caa9'); L.rect(mx + x, my + y, w, 1, '#bdb38f')
 add(L)
+
+if SPRING:
+    # dawn clouds: flat undersides lit from below
+    def cloud(x, y, w, h, seed):
+        L = Layer(); f = noise(seed, 7); g = noise(seed + 1, 19)
+        for i in range(w):
+            q = math.sin(math.pi * i / w) ** .6; t = int(h * q * (.45 + .75 * f(i)) * (.6 + .6 * g(i))) + 1
+            for j in range(t): L.px(x + i, y - j, '#ffc9b8' if j < 1 else '#f3a3a8' if j < t * .4 else '#c97f9f' if j < t * .75 else '#96649a')
+            if q > .5 and i % 9 < 6: L.px(x + i, y + 1, '#ffdcc4')
+        return L
+    for x, y, w, h, k in [(118, 66, 92, 11, 1), (262, 50, 118, 13, 2), (392, 88, 84, 10, 3), (10, 84, 58, 8, 4), (196, 96, 70, 7, 5)]:
+        add(cloud(x, y, w, h, k * 7).svg(f'class="c{k % 2 + 1}" opacity=".78"'))
+    # a few birds on their way home
+    for k, up in enumerate((1, 0)):
+        L = Layer()
+        for x, y in [(0, 0), (11, 5), (12, -5), (23, 9), (25, -8)]:
+            for i, j in ((-3, 0), (-2, -1), (-1, 0), (0, 1), (1, 0), (2, -1), (3, 0)) if up else ((-3, 2), (-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1), (3, 2)): L.px(300 + x + i, 78 + y + j, '#3b2c62')
+        frame = L.svg('class="w%d"%s' % (k + 1, ' opacity="0"' if k else '')); add(f'<g class="bd">{frame}</g>')
 
 # ---------- fireworks: each shape is painted once as seven frames, then set off in many colors ----------
 PERIOD, FRAME = 20, .42
@@ -123,7 +150,7 @@ if NEW_YEAR:
 # shooting star, resting unseen
 L = Layer()
 for i in range(16): L.px(300 - i * 2, 30 - i, ['#ffffff', '#dfe9ff', '#9fb5e0', '#6d84bb'][min(3, i // 4)]); L.px(299 - i * 2, 30 - i, ['#ffffff', '#c9d8fa', '#8ba1d2', '#566ca3'][min(3, i // 4)])
-add(L.svg('class="z" opacity="0"'))
+if COLD: add(L.svg('class="z" opacity="0"'))
 
 # ---------- mountains ----------
 def mountains(peaks, base, pal, snow, seed, rough=5):
@@ -158,17 +185,47 @@ def fog(y, c, op, rows=9):
     add(f'<g opacity="{op}">{s}</g>')
 
 mountains([(-10, 128, .5, .55), (92, 136, .6, .5), (170, 112, .62, .7), (238, 126, .6, .6), (306, 100, .66, .62), (392, 122, .6, .55), (470, 112, .6, .6)],
-          200, ['#2d4270', '#283b67', '#22335c', '#7f98c8', '#6079ac', '#465d92'], 24, 3, 4)
-fog(176, '#3d5688', .55, 12)
+          200, ['#2d4270', '#283b67', '#22335c', '#7f98c8', '#6079ac', '#465d92'] if COLD else ['#94709f', '#7f5f94', '#684f86', '#f7c6c0', '#d3a2b8', '#a57fab'], 24 if COLD else 19, 3, 4)
+fog(176, '#3d5688' if COLD else '#d79aa6', .55, 12)
 mountains([(28, 146, .62, .66), (128, 158, .55, .6), (206, 142, .7, .62), (276, 156, .6, .6), (350, 138, .66, .7), (440, 144, .62, .6)],
-          206, ['#34508a', '#2b4377', '#203462', '#d6e4fa', '#a3bbe3', '#6883b8'], 19, 17, 6)
-fog(192, '#46639a', .5, 10)
+          206, ['#34508a', '#2b4377', '#203462', '#d6e4fa', '#a3bbe3', '#6883b8'] if COLD else ['#6d7199', '#5a608a', '#484e78', '#ffe4d8', '#dcbccd', '#a896c0'], 19 if COLD else 9, 17, 6)
+fog(192, '#46639a' if COLD else '#a98db0', .5, 10)
 
 # ---------- woods ----------
 FIR = dict(lit='#2f6a5e', mid='#1f4f4c', dark='#153a3e', snow='#e8f2ff', snow2='#a9c3ea', trunk='#3a2a2c')
 FAR = dict(lit='#25426f', mid='#25426f', dark='#1c3460', snow='#6480b6', snow2='#456299', trunk='#1a2a4c')
 MID = dict(lit='#2a5a66', mid='#1f4757', dark='#173648', snow='#bcd0f0', snow2='#7c97c9', trunk='#2a2536')
 NEAR = dict(lit='#1c3f4a', mid='#14303d', dark='#0d2230', snow='#9db6e2', snow2='#5f7ab0', trunk='#20182a')
+
+if SPRING:
+    FIR = dict(lit='#4a8f63', mid='#337355', dark='#26564a', snow='#9ccf7a', snow2='#5f9f66', trunk='#4a3230')
+    FAR = dict(lit='#4d6a7c', mid='#4d6a7c', dark='#3d5269', snow='#6f8f92', snow2='#5b7a86', trunk='#3a4560')
+    MID = dict(lit='#4b8468', mid='#386c5e', dark='#2b5452', snow='#8cbf7e', snow2='#5f9a6c', trunk='#3f3038')
+    NEAR = dict(lit='#23504a', mid='#1a3d3d', dark='#122c30', snow='#4f8a63', snow2='#37694f', trunk='#20182a')
+
+def cherry(L, cx, base, h, w, seed=1):
+    """A cherry tree in full bloom, lit from the left."""
+    rr = random.Random(seed); t = noise2(seed + 5, 3.4, 2.6)
+    top = base - h; mid = base - int(h * .42)
+    for y in range(mid - 6, base + 1):
+        q = (y - mid + 6) / (base - mid + 6); x = cx + int(math.sin(q * 3 + seed) * 1.6); r = 1 + (q > .85)
+        L.rect(x - r, y, 2 * r + 1, 1, '#5a3a3c'); L.px(x - r, y, '#8a5d52'); L.px(x + r, y, '#3d2730')
+    for s in (-1, 1):
+        for k in range(int(w * .55)): L.px(cx + s * (1 + k), mid - int(k * .75), '#5a3a3c'); L.px(cx + s * (1 + k), mid - int(k * .75) + 1, '#3d2730')
+    blobs = [(0, -.72, .5), (-.55, -.5, .42), (.55, -.52, .42), (-.25, -.36, .4), (.3, -.34, .4), (-.8, -.3, .26), (.82, -.32, .26)]
+    for y in range(top - 2, mid + 5):
+        for x in range(cx - w - 3, cx + w + 4):
+            best = -9
+            for bx, by, br in blobs:
+                X, Y, Q = cx + bx * w, base + by * h * 1.08, br * w * 1.05
+                d = 1 - math.hypot(x - X, (y - Y) * 1.15) / Q
+                if d > best: best = d; lx = (X - x) / Q + (Y - y) / Q
+            if best < -.02 + (t(x, y) - .5) * .34: continue
+            v = lx * .55 + (t(x + 40, y) - .5) * 1.5
+            if best > .12 and t(x + 90, y + 30) < .13: c = '#8a4a7c'
+            else: c = '#ffe3ea' if v > .62 else '#ffbdd2' if v > .16 else '#f092b6' if v > -.38 else '#c76a9c'
+            L.px(x, y, c)
+    for _ in range(w): L.px(cx + rr.randrange(-w, w), base + rr.randrange(0, 4), rr.choice(['#ffbdd2', '#f092b6']))
 
 def fir(L, cx, base, h, half, pal, seed=0, snowy=.5):
     rr = random.Random(seed * 77 + cx * 13 + h)
@@ -200,6 +257,7 @@ def fir(L, cx, base, h, half, pal, seed=0, snowy=.5):
                     if (x, y + k) in L.p: L.px(x, y + k, pal['snow' if x < cx + w1 * .25 else 'snow2'])
     L.px(cx, top - 1, pal['snow']); L.px(cx, top, pal['snow'])
 
+if SPRING: add('<path fill="#3d5269" d="M0 200h480v24h-480z"/>')
 ground = lambda x: int(214 - 11 * math.exp(-((x - 70) / 62) ** 2) - 12 * math.exp(-((x - 408) / 66) ** 2) + 1.6 * math.sin(x / 17))
 L = Layer()
 for x in range(-2, W + 4, 5):
@@ -208,7 +266,8 @@ add(L)
 fog(203, '#3a5890', .45, 7)
 L = Layer()
 for x, h in [(134, 24), (147, 30), (159, 21), (196, 18), (212, 25), (224, 20), (268, 22), (281, 28), (296, 19), (318, 25), (331, 32), (343, 23), (48, 40), (36, 34), (112, 36), (450, 38), (462, 44), (392, 34)]:
-    fir(L, x, ground(x) + 1, h, int(h * .27) + 1, MID if h < 30 else FIR, x)
+    if SPRING and x in (112, 331, 343, 450, 147): cherry(L, x, ground(x) + 2, h - 2, int(h * .46), x)
+    else: fir(L, x, ground(x) + 1, h, int(h * .27) + 1, MID if h < 30 else FIR, x)
 add(L)
 
 # ---------- snowfield and frozen lake ----------
@@ -238,12 +297,25 @@ for x, y, w in [(190, 224, 17), (200, 226, 9), (221, 229, 24), (232, 231, 11), (
     L.rect(x, y, w, 1, '#6f8fca'); L.rect(x + 3, y, w // 2, 1, '#b9cff4')
 for x, y in [(212, 221), (213, 222), (214, 222), (215, 223), (216, 223), (217, 224), (217, 225), (218, 226), (252, 228), (253, 227), (254, 227), (255, 226), (256, 226), (257, 225)]:
     L.px(x, y, '#54729f')
+if SPRING:
+    GREEN = {'#4c659a': '#3f6f55', '#425a8d': '#376350', '#384f80': '#2f5648', '#5872a8': '#4d8058', '#3d5487': '#355e4c', '#334876': '#294c41', '#e4eefc': '#b4d87e', '#a9c0e6': '#7fb468', '#7891c4': '#5a9160', '#2b4274': '#665a94', '#22365f': '#504c80', '#3d5a94': '#8a6ea4', '#8ba6d6': '#6fa463', '#9db6e2': '#7fb468', '#6f8fca': '#dd97ac', '#b9cff4': '#ffd6c4'}
+    L.p = {k: GREEN.get(c, c) for k, c in L.p.items()}
+    for (x, y), c in list(L.p.items()):
+        if c == '#54729f': L.p[(x, y)] = '#665a94'
+    rr = random.Random(8); grass = noise2(12, 24, 6)
+    for _ in range(900):
+        x, y = rr.randrange(W), rr.randrange(206, H)
+        if y > ground(x) + 3 and L.p.get((x, y)) in ('#3f6f55', '#376350', '#2f5648', '#4d8058') and grass(x, y) > .6:
+            if rr.random() < .3: L.px(x, y, rr.choice(['#ffd6e4', '#ffe28a', '#ffffff', '#f09ac0', '#c9a6ff'])); L.px(x, y + 1, '#2a5040')
+            elif rr.random() < .3: L.px(x, y, '#69a062'); L.px(x, y + 1, '#69a062')
 add(L)
 for x in LAKE: add(x)
 GL = []  # warm pools of light, drawn over the snow
 
 # ---------- village ----------
-SN = ['#f4f9ff', '#cfe0f8', '#9db6e2']
+SN = ['#f4f9ff', '#cfe0f8', '#9db6e2'] if COLD else ['#cf8268', '#b0664f', '#824840']  # snow on the roofs, or their tiles
+ON = SN if COLD else ['#8d6a58', '#9a8f9c', '#6b5a62']  # what lies on fences, steps and lamps
+TIP, LEE = ('#ffffff', '#6f8cc0') if COLD else ('#e8a184', '#94524a')
 V = Layer(); glow = Layer(); win = Layer(); smoke = []
 
 def window(x, y, w, h):
@@ -252,7 +324,9 @@ def window(x, y, w, h):
         for i in range(w):
             V.px(x + i, y + j, '#fff3bd' if (i < w - 2 and j < h // 2) else '#ffd06a' if j < h - 1 else '#f5a642')
     V.rect(x + w // 2, y, 1, h, '#7c4a24'); V.rect(x, y + h // 2, w, 1, '#7c4a24')
-    V.rect(x - 1, y + h + 1, w + 2, 1, SN[0]); V.rect(x - 1, y - 2, w + 2, 1, '#6d4330')
+    V.rect(x - 1, y + h + 1, w + 2, 1, ON[0]); V.rect(x - 1, y - 2, w + 2, 1, '#6d4330')
+    if SPRING:  # window boxes
+        for i in range(w + 2): V.px(x - 1 + i, y + h, ['#5f9f56', '#ff9dc0', '#5f9f56', '#ffe28a'][(i + x) % 4])
     win.rect(x, y, w, h, '#ff8a3c')
     GL.append((x + w // 2, y + h // 2, w + 3))
 
@@ -276,7 +350,7 @@ def chimney(x, y, h):
     V.rect(x - 1, y - 1, 8, 1, SN[1]); V.rect(x, y - 2, 6, 1, SN[0])
     smoke.append((x + 2, y - 4))
 
-def slab(x, y, w, h, over=4):
+def slab(x, y, w, h, over=4, SN=SN):
     """A long side of roof, thick with snow."""
     for j in range(h):
         k = int(over * j / (h - 1)); a = x - k; b = w + 2 * k
@@ -284,11 +358,12 @@ def slab(x, y, w, h, over=4):
             c = SN[0] if j < h * .55 else SN[1]
             if j >= h - 2: c = SN[2]
             if i > b * .7 and j > 1: c = SN[1] if j < h * .6 else SN[2]
-            if j in (h // 2, h // 2 + 1) and (i * 7 + j) % 11 < 4: c = SN[1]
+            if COLD and j in (h // 2, h // 2 + 1) and (i * 7 + j) % 11 < 4: c = SN[1]
+            if SPRING: c = SN[2] if j % 4 == 3 or (a + i + j // 4 * 2) % 5 == 0 else SN[0] if i < b * .45 else SN[1]
             V.px(a + i, y + j, c)
-    for i in range(0, w + 2 * over, 1):
+    for i in range(0, w + 2 * over if COLD else 0, 1):
         if (i * 5) % 7 in (0, 3): V.rect(x - over + i, y + h, 1, 1 + (i * 3) % 4, '#dbe9ff' if i % 2 else SN[2])
-    V.rect(x, y - 1, w, 1, '#ffffff')
+    V.rect(x, y - 1, w, 1, TIP)
 
 def door(x, y, w, h, c, d, wreath=True):
     V.rect(x - 1, y - 1, w + 2, h + 1, '#2e1a18'); V.rect(x, y, w, h, c); V.rect(x + w - 1, y, 1, h, d); V.rect(x + w // 2, y, 1, h, d)
@@ -296,21 +371,22 @@ def door(x, y, w, h, c, d, wreath=True):
     if wreath:
         for i, j in [(0, -1), (1, 0), (0, 1), (-1, 0), (-1, -1), (1, 1), (1, -1), (-1, 1)]: V.px(x + w // 2 + i, y + 3 + j, '#3f9a5f')
         V.px(x + w // 2, y + 4, '#e8555c')
-    V.rect(x - 2, y + h, w + 4, 1, SN[1])
+    V.rect(x - 2, y + h, w + 4, 1, ON[1])
 
 # left: the big log cabin
 bx, by = 60, 208
 chimney(bx + 28, by - 41, 14)
 logs(bx, by - 18, 38, 18)
-slab(bx + 1, by - 34, 36, 17, 5)
+TEAL = ['#6fa3a0', '#558784', '#3c6467']
+slab(bx + 1, by - 34, 36, 17, 5, SN if COLD else TEAL)
 window(bx + 4, by - 12, 7, 7); window(bx + 27, by - 12, 7, 7); door(bx + 16, by - 13, 7, 13, '#3f6f95', '#2c5475')
 # lit dormer
 V.rect(bx + 14, by - 31, 11, 9, '#6e4129'); window(bx + 17, by - 29, 5, 5)
-for k in range(6): V.rect(bx + 19 - k - 1, by - 36 + k, 2 * k + 3, 1, SN[0] if k < 4 else SN[1])
+for k in range(6): V.rect(bx + 19 - k - 1, by - 36 + k, 2 * k + 3, 1, (SN if COLD else TEAL)[0 if k < 4 else 1])
 # wood pile
 for j in range(3):
     for i in range(4 - j): V.rect(bx + 41 + i * 3 + j, by - 2 - j * 3, 3, 3, '#8a5638'); V.px(bx + 42 + i * 3 + j, by - 1 - j * 3, '#d9a06c')
-V.rect(bx + 43, by - 9, 7, 1, SN[0]); V.rect(bx + 41, by - 6, 1, 1, SN[0])
+if COLD: V.rect(bx + 43, by - 9, 7, 1, SN[0]); V.rect(bx + 41, by - 6, 1, 1, SN[0])
 
 # right: gabled house, clock tower, small cabin
 gx, gy = 356, 208
@@ -323,7 +399,7 @@ for k in range(17):
     for s in (-1, 1):
         x = gx + 14 + s * (w + 1) - (1 if s > 0 else 2)
         V.rect(x - (2 if s < 0 else 0), gy - 36 + k, 4, 2, SN[0] if s < 0 else SN[1]); V.px(x + (1 if s < 0 else 0), gy - 34 + k, SN[2])
-V.rect(gx + 12, gy - 37, 4, 2, '#ffffff')
+V.rect(gx + 12, gy - 37, 4, 2, TIP)
 for i in range(0, 28, 7): V.rect(gx + i, gy - 17, 1, 17, '#5d2b27')
 window(gx + 11, gy - 27, 6, 6); window(gx + 3, gy - 12, 6, 6); window(gx + 20, gy - 12, 5, 6); door(gx + 11, gy - 11, 6, 11, '#2f7a58', '#1f5a40')
 
@@ -338,7 +414,7 @@ for j in range(38):
         V.px(tx + i, ty - 38 + j, c)
 V.rect(tx - 1, ty - 39, 17, 2, SN[1]); V.rect(tx - 1, ty - 40, 17, 1, SN[0])
 for k in range(20):
-    w = int(k * .42) + 1; V.rect(tx + 7 - w + (0), ty - 60 + k, w, 1, SN[0]); V.rect(tx + 7, ty - 60 + k, w + 1, 1, '#6f8cc0' if k % 4 else SN[2])
+    w = int(k * .42) + 1; V.rect(tx + 7 - w + (0), ty - 60 + k, w, 1, SN[0]); V.rect(tx + 7, ty - 60 + k, w + 1, 1, LEE if k % 4 else SN[2])
 V.rect(tx + 7, ty - 65, 1, 5, '#ffd06a'); V.rect(tx + 6, ty - 63, 3, 1, '#ffd06a')
 V.disc(tx + 7, ty - 30, 4, '#5a3a28'); V.disc(tx + 7, ty - 30, 3, '#fff0b8'); V.rect(tx + 7, ty - 32, 1, 3, '#3a2430'); V.rect(tx + 7, ty - 30, 3, 1, '#3a2430')
 GL.append((tx + 7, ty - 30, 8))
@@ -352,15 +428,16 @@ window(cx + 3, cy - 9, 6, 5); door(cx + 15, cy - 11, 6, 11, '#a8434a', '#7e2f38'
 
 # the village tree
 fx, fy = 344, 213
-fir(V, fx, fy, 34, 10, FIR, 5, .2)
+if COLD: fir(V, fx, fy, 34, 10, FIR, 5, .2)
+else: cherry(V, fx - 4, fy + 1, 44, 21, 3)
 STAR = ['...y...', '...y...', '.yywyy.', '..ywy..', '.yy.yy.']
-V.art(fx - 3, fy - 39, STAR, {'y': '#ffd24d', 'w': '#fff8d8'})
-GL.append((fx, fy - 37, 7))
+if COLD: V.art(fx - 3, fy - 39, STAR, {'y': '#ffd24d', 'w': '#fff8d8'})
+if COLD: GL.append((fx, fy - 37, 7))
 add(V)
 bulbs = [Layer(), Layer(), Layer()]
 cols = ['#ff6b6b', '#ffd24d', '#7ff0a8', '#7cc4ff', '#ff9df0']
 k = 0
-for j in range(5, 31, 4):
+for j in range(5, 31, 4) if COLD else ():
     for i in range(-int(j * .27), int(j * .27) + 1, 3):
         bulbs[k % 3].px(fx + i + (j // 4 % 2), fy - 34 + j + (i % 2), cols[k % 5]); k += 1
 # strings between buildings
@@ -370,7 +447,9 @@ def string(x0, y0, x1, y1, sag):
     for x in range(x0, x1 + 1):
         t = (x - x0) / (x1 - x0); y = int(lerp(y0, y1, t) + sag * 4 * t * (1 - t))
         wire.px(x, y, '#18233f')
-        if (x - x0) % 4 == 2: bulbs[k % 3].rect(x, y + 1, 1, 2, cols[k % 5]); k += 1
+        if SPRING:
+            if (x - x0) % 4 == 1: wire.rect(x, y + 1, 3, 1, cols[k % 5]); wire.px(x + 1, y + 2, cols[k % 5]); k += 1
+        elif (x - x0) % 4 == 2: bulbs[k % 3].rect(x, y + 1, 1, 2, cols[k % 5]); k += 1
 string(383, 190, 393, 186, 3); string(408, 184, 420, 188, 4); string(102, 191, 118, 189, 5)
 add(wire)
 
@@ -378,25 +457,36 @@ add(wire)
 P = Layer()
 def lamp(x, y):
     P.rect(x, y - 20, 1, 20, '#141b33'); P.rect(x - 1, y - 1, 3, 1, '#141b33'); P.rect(x - 2, y - 25, 5, 5, '#141b33')
-    P.rect(x - 1, y - 24, 3, 4, '#ffe08a'); P.px(x, y - 23, '#fffbe6'); P.rect(x - 2, y - 26, 5, 1, SN[0]); P.px(x, y - 27, SN[0])
+    P.rect(x - 1, y - 24, 3, 4, '#ffe08a'); P.px(x, y - 23, '#fffbe6'); P.rect(x - 2, y - 26, 5, 1, ON[0]); P.px(x, y - 27, ON[0])
     GL.append((x, y - 22, 9)); GL.append((x, y, 6))
 lamp(119, 214); lamp(389, 215)
 for x in range(24, 58, 7):
     y = ground(x) + 8
-    P.rect(x, y - 7, 2, 7, '#5a3a2e'); P.rect(x, y - 8, 2, 1, SN[0])
-    if x < 50: P.rect(x + 2, y - 5, 5, 1, '#6e4a3a'); P.rect(x + 2, y - 2, 5, 1, '#4a2f28'); P.rect(x + 2, y - 6, 5, 1, SN[1])
+    P.rect(x, y - 7, 2, 7, '#5a3a2e'); P.rect(x, y - 8, 2, 1, ON[0])
+    if x < 50: P.rect(x + 2, y - 5, 5, 1, '#6e4a3a'); P.rect(x + 2, y - 2, 5, 1, '#4a2f28'); P.rect(x + 2, y - 6, 5, 1, ON[1])
 if NEW_YEAR: PARTY = ['.......yy.......', '.......pp.......', '......ppqq......', '......qqpp......', '.....pppqqq.....']
 SNOWMAN = [
     '.....kkkkkk.....', '.....kKkkkk.....', '.....kKkkkk.....', '.....rrrrrr.....', '...kkkkkkkkkk...', '....wwwwwwss....', '...wwewwewwss...', '...wwwwoowwss...',
     '...wwwwwoooss...', '...wkwwwkwwss...', '....wkkkwwss....', '...rrrrrrrrRR...', '..wrrrrrrrrRRs..', '.wwwwwwwRrwwss..', 'bwwwwwkwRrwwwss.', '.bbwwwwwwRrwsssb', '.wwwwwwwwwwwssbs', '.wwwwwkwwwwwsss.', '.wwwwwwwwwwwsss.', '..wwwwwwwwwsss..', '...wwwwwwssss...']
 if NEW_YEAR: SNOWMAN[:5] = PARTY
-P.art(127, 206, SNOWMAN, {'y': '#fff3bd', 'p': '#ff9df0', 'q': '#ffd24d', 'k': '#141b33', 'K': '#2c3863', 'r': '#e0525a', 'R': '#a8343f', 'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'o': '#ff9a47', 'b': '#5a3a2e'})
+if SPRING: SNOWMAN = [''] * 11 + [  # what is left of him
+    '....kkkkkk......', '....kKkkkk......', '....rrrrrr......', '..kkkkkkkkkk....', '...wwewwess.....', '..wwwwoooss.....', '..rrrrrrrRRs....', '.wwwwwRrwwsss.b.', 'uwwwwwRrwwwssbb.', 'uuuwwwwwwsssuuuu', '..uuuUUuuuuuu...']
+P.art(127, 206, SNOWMAN, {'u': '#7f78b0', 'U': '#ffd6c4', 'y': '#fff3bd', 'p': '#ff9df0', 'q': '#ffd24d', 'k': '#141b33', 'K': '#2c3863', 'r': '#e0525a', 'R': '#a8343f', 'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'o': '#ff9a47', 'b': '#5a3a2e'})
 add(P)
 
 # rabbit by the woodpile
 B = Layer()
-B.art(110, 218, ['.w.w....', '.w.w....', '.www....', 'wewwww..', 'pwwwwww.', '.wwwwwsw', '.wswwss.'], {'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'p': '#ff9db0'})
+B.art(110, 218, ['.w.w....', '.w.w....', '.www....', 'wewwww..', 'pwwwwww.', '.wwwwwsw', '.wswwss.'], {'w': '#f6faff' if COLD else '#c99a78', 's': '#b4c9ec' if COLD else '#fff0e0', 'e': '#141b33', 'p': '#ff9db0'})
+if SPRING:
+    for x in (101, 119): B.art(x, 221, ['w.w..', 'www..', 'ewww.', 'wwwws'], {'w': '#dcb08c', 's': '#fff0e0', 'e': '#141b33'}, x > 110)
 add(B.svg('class="h"'))
+
+def pools():
+    """Window light on the ground."""
+    L = Layer()
+    for x, y, w in [(64, 209, 7), (87, 209, 7), (359, 209, 6), (376, 209, 5), (421, 211, 6)]:
+        for j in range(4): L.rect(x - j, y + j, w + j, 1, (['#d9a173', '#b98d7c', '#97808a', '#7a7592'] if COLD else ['#a89a62', '#83905e', '#66805a', '#4f7658'])[j])
+    add(L)
 
 # ---------- the fox ----------
 fpal = {'o': '#f0843a', 'O': '#ffa65c', 'd': '#c85f28', 'w': '#fff6ea', 's': '#dccfcd', 'k': '#2b1a22', 'n': '#1a1018', 'p': '#8a3f2a'}
@@ -419,7 +509,7 @@ FOX = [
 fpal['e'] = '#1a1018'
 TA = ['.......ww.', '......wwws', '.....Owwws', '....OOowss', '...OOoood.', '..Oooood..', 'ooooood...', 'oooodd....', 'ood.......']
 TB = ['..........', '........ww', '......wwws', '.....Owwws', '....OOowss', '..OOoooss.', 'ooooood...', 'ooooodd...', 'ood.......']
-if not NEW_YEAR:
+if MODE == 'winter':
     X, Y = 362, 214
     for i, (x, y) in enumerate([(392, 228), (398, 229), (405, 228), (412, 227), (420, 227), (428, 225), (437, 225), (446, 223)]):
         S = Layer() if i == 0 else S
@@ -429,6 +519,40 @@ if not NEW_YEAR:
     F = Layer(); F.art(X + 17, Y - 1, TA, fpal); add(F.svg('class="w1"'))
     F = Layer(); F.art(X + 17, Y - 1, TB, fpal); add(F.svg('class="w2" opacity="0"'))
     F = Layer(); F.px(X + 3, Y + 4, '#d9742f'); F.px(X + 6, Y + 4, '#d9742f'); add(F.svg('class="bl" opacity="0"'))
+elif SPRING:
+    KIT = [
+        'k.......k.......',
+        'ok.....ko.......',
+        'opo...opo.......',
+        'oppo.oppo.......',
+        'oppoOoppo.......',
+        '.ooOOOoo........',
+        'ooeOOOeoo....ww.',
+        'owwOOOwwo...wwwo',
+        '.wwwnwww...owwoo',
+        '..wwwwwoooooooo.',
+        '...wwwoOOOooood.',
+        '...owwooooooood.',
+        '...oo.oowwwoood.',
+        '...oo.oo..oo.oo.',
+        '...kk.kk..kk.kk.']
+    fpal['p'] = '#ffb3b0'
+    pools()  # under the kit, which leaps across it
+    F = Layer(); F.rect(367, 229, 14, 1, '#294c41'); add(F)
+    F = Layer(); F.art(365, 214, KIT, fpal); F2 = Layer(); F2.px(367, 220, '#d9742f'); F2.px(371, 220, '#d9742f')
+    lids = F2.svg('class="bl" opacity="0"'); add(f'<g class="hop">{F.svg()}{lids}</g>')
+    wings = [['p.p', 'pkp', 'p.p'], ['...', '.k.', '.p.']]
+    s = ''
+    for k, rows in enumerate(wings):
+        F = Layer(); F.art(356, 212, rows, {'p': '#bfe3ff', 'k': '#3b2c62'}); s += F.svg(f'class="fw{k}"' + (' opacity="0"' if k else ''))
+    add(f'<g class="bf">{s}</g>')
+    # ducks out for the first swim of the year
+    D = Layer()
+    D.art(262, 218, ['..gg......', '.yegg.....', 'yygg....b.', '..wwbbbbbb', '..bbbBBBb.', '...bbbbb..'], {'g': '#3f8f6a', 'e': '#141b33', 'y': '#ffc04d', 'w': '#f6faff', 'b': '#a98a78', 'B': '#7d6258'})
+    D.rect(260, 224, 13, 1, '#a994c4')
+    for x, y in ((276, 220), (283, 221), (290, 220)):
+        D.art(x, y, ['.yy..', 'oyyyy', '.yyy.'], {'y': '#ffe28a', 'o': '#ff9a47'}); D.rect(x, y + 3, 5, 1, '#a994c4')
+    add(D.svg('class="dk"'))
 else:
     fpal['c'] = '#7a3526'
     SIT = [
@@ -488,17 +612,14 @@ for scale, o in ((1.7, .06), (1.2, .08), (.8, .10)):
     L = Layer()
     for x, y, r in GL: L.disc(x, y, int(r * scale), '#ffb04d')
     add(L.svg(f'opacity="{o}"'))
-L = Layer()
-for x, y, w in [(64, 209, 7), (87, 209, 7), (359, 209, 6), (376, 209, 5), (421, 211, 6)]:
-    for j in range(4): L.rect(x - j, y + j, w + j, 1, ['#d9a173', '#b98d7c', '#97808a', '#7a7592'][j])
-add(L)
+if COLD: pools()
 add(win.svg('class="fl" opacity=".12"'))
 for i, b in enumerate(bulbs): add(b.svg(f'class="b" style="animation-delay:-{i * 2}s"'))
 
 # smoke, one puff at a time
 for i, (x, y) in enumerate(smoke):
     for j in range(3):
-        L = Layer(); L.disc(x + 1, y, 2 + (j == 1), '#8b9cc4'); L.rect(x, y - 1, 2, 1, '#aebcdd')
+        L = Layer(); L.disc(x + 1, y, 2 + (j == 1), '#8b9cc4' if COLD else '#e0b9c6'); L.rect(x, y - 1, 2, 1, '#aebcdd' if COLD else '#ffe0dc')
         add(L.svg(f'class="s" opacity=".35" style="animation-delay:-{(j * 3 + i * 1.3):.1f}s"'))
 
 # ---------- close pines that frame the view ----------
@@ -507,8 +628,22 @@ for x, b, h, w in [(-4, 262, 120, 32), (24, 268, 78, 21), (484, 264, 128, 34), (
 n = noise(91, 40)
 for x in range(W):
     e = abs(x - W / 2) / (W / 2); y = int(262 - 14 * max(0, e - .45) - 5 * n(x))
-    for j in range(y, H): L.px(x, j, '#2c4070' if j > y + 3 else '#34497c')
-    L.px(x, y, '#90abda'); L.px(x, y + 1, '#5871a6')
+    for j in range(y, H): L.px(x, j, ('#2c4070' if j > y + 3 else '#34497c') if COLD else '#22453d' if j > y + 3 else '#2a5245')
+    L.px(x, y, '#90abda' if COLD else '#7fb468'); L.px(x, y + 1, '#5871a6' if COLD else '#4d8058')
+if SPRING:  # a branch leaning into the view
+    t = noise2(33, 4, 3); rr = random.Random(4)
+    for k in range(112):
+        x = 484 - k; y = int(20 + 13 * math.sin(k / 40) + k * .1); r = 3 - k // 38
+        L.rect(x, y, 1, r + 1, '#4a2f38'); L.px(x, y, '#7a5050')
+        if k > 14 and k % 7 == 0:
+            for q in range(6 + rr.randrange(8)): L.px(x - q // 2, y + (q if k % 14 else -q), '#4a2f38')
+    for k in range(10, 118, 6):
+        x = 484 - k + rr.randrange(-3, 4); y = int(20 + 13 * math.sin(k / 40) + k * .1) + rr.randrange(-7, 9); r = rr.choice([4, 5, 6, 7])
+        for j in range(-r, r + 1):
+            for i in range(-r, r + 1):
+                if math.hypot(i, j * 1.2) < r * (.72 + .5 * t(x + i, y + j)):
+                    v = -(i + j) / r + (t(x + i + 50, y + j) - .5) * 2.4
+                    L.px(x + i, y + j, '#ffe3ea' if v > .9 else '#ffbdd2' if v > .1 else '#f092b6' if v > -.8 else '#c76a9c')
 add(L)
 
 # ---------- snowfall ----------
@@ -518,9 +653,11 @@ def snow(count, cls, colors, drift, size=1):
         x, y = R.randrange(-drift, W + drift), R.randrange(H); c = R.choice(colors)
         L.rect(x, y, size, size, c); L.rect(x + drift, y - H, size, size, c)
     add(L.svg(f'class="{cls}"'))
-snow(120, 'f1', ['#6f88bd', '#8ba3d4'], 20)
-snow(75, 'f2', ['#c9d8f5', '#ffffff'], 45)
-snow(20, 'f3', ['#ffffff', '#e4eefc'], 80, 2)
+DRIFT = (20, 45, 80) if COLD else (90, 130, 190)
+if COLD:
+    snow(120, 'f1', ['#6f88bd', '#8ba3d4'], DRIFT[0]); snow(75, 'f2', ['#c9d8f5', '#ffffff'], DRIFT[1]); snow(20, 'f3', ['#ffffff', '#e4eefc'], DRIFT[2], 2)
+else:  # petals on the wind
+    snow(46, 'f1', ['#d890b4', '#f0a8c4'], DRIFT[0]); snow(40, 'f2', ['#ffbdd2', '#ffe3ea'], DRIFT[1]); snow(16, 'f3', ['#ffd0de', '#f7a8c4'], DRIFT[2], 2)
 
 # hide what later solid layers cover
 hidden = set()
@@ -540,6 +677,15 @@ css = (
     '@keyframes w1{0%,60%,80%{opacity:1}50%,70%,90%{opacity:0}}@keyframes w2{0%,60%,80%{opacity:0}50%,70%,90%{opacity:1}}'
     '@keyframes bl{0%,97%{opacity:0}94%{opacity:1}}'
     '@keyframes f1{to{transform:translate(-20px,270px)}}@keyframes f2{to{transform:translate(-45px,270px)}}@keyframes f3{to{transform:translate(-80px,270px)}}')
+if SPRING: css = css.replace('-20px,270px', '-90px,270px').replace('-45px,270px', '-130px,270px').replace('-80px,270px', '-190px,270px') + (
+    '.c1{animation:c 90s steps(60) infinite alternate}.c2{animation:c 130s steps(60) infinite alternate-reverse}'
+    '.bd{animation:bd 80s steps(200) infinite}.bd .w1,.bd .w2{animation-duration:4s}'
+    '.hop{animation:hop 6s steps(1) infinite}.bf{animation:bf 6s steps(4) infinite}.fw0{animation:w1 3s steps(1) infinite}.fw1{animation:w2 3s steps(1) infinite}'
+    '.dk{animation:dk 80s steps(110) infinite}'
+    '@keyframes c{to{transform:translateX(24px)}}@keyframes bd{0%{transform:translate(200px,30px)}100%{transform:translate(-360px,-50px)}}'
+    '@keyframes hop{0%,72%{transform:none}50%{transform:translate(-1px,-2px)}54%{transform:translate(-3px,-6px)}58%{transform:translate(-4px,-8px)}62%{transform:translate(-4px,-5px)}66%{transform:translate(-2px,-2px)}}'
+    '@keyframes bf{0%,100%{transform:none}20%{transform:translate(-5px,-4px)}40%{transform:translate(2px,-2px)}56%{transform:translate(1px,-11px)}78%{transform:translate(-7px,-9px)}}'
+    '@keyframes dk{0%{opacity:0;transform:translateX(24px)}6%{opacity:1}94%{opacity:1}100%{opacity:0;transform:translateX(-82px)}}')
 if NEW_YEAR: css += (
     '.k,.u,.q,.v{opacity:0}.k{animation:k 20s steps(3) infinite}.u{animation:u 20s steps(16) infinite}.q{animation:q 20s steps(5) infinite}.v{animation:v 20s steps(5) infinite}'
     '.w3{animation:h 6s steps(1) infinite}.zz{animation:zz 7s steps(6) infinite}'
@@ -550,5 +696,5 @@ svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveA
        f'<style>{css}</style>{"".join(out)}</svg>')
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(here, 'new-year.svg' if NEW_YEAR else 'scene.svg'), 'w').write(svg)
+    open(os.path.join(here, 'scene.svg' if MODE == 'winter' else MODE + '.svg'), 'w').write(svg)
     print('length', len(svg), 'paths', svg.count('<path'), 'sizes', [(i, len(o)) for i, o in enumerate(out) if len(o) > 2500])

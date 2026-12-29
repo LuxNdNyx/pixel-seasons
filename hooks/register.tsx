@@ -3,8 +3,9 @@ import type { EngineInterface, Register, ThemeSetArgs, ThemeSound } from 'claude
 import { makeColors } from './make-colors.js'
 import { NEW_YEAR } from './new-year'
 import { SCENE } from './scene'
+import { SPRING } from './spring'
 
-const { theme, problems } = makeColors({
+const winter = makeColors({
   label: 'Pixel winter',
   only: 'dark',
   roles: { accent: '#7cc4ff', danger: '#f0717a', success: '#7fcf9a', warning: '#ffcf6b', pro: '#b7a3f5' },
@@ -23,10 +24,31 @@ const { theme, problems } = makeColors({
   },
 })
 
+const spring = makeColors({
+  label: 'Pixel spring',
+  only: 'dark',
+  roles: { accent: '#ff9dc0', danger: '#ff7f7a', success: '#8fd18a', warning: '#ffd27a', pro: '#c9a6ff' },
+  dark: {
+    gray: {
+      anchors: {
+        'surface-0': '#1f1735',
+        'surface-1': '#281e42',
+        'surface-2': '#31264e',
+        'surface-3': '#382c58',
+        'text-primary': '#fff5f8',
+        'text-secondary': '#ecd6e4',
+        'text-muted': '#d3bbd6',
+      },
+    },
+  },
+})
+
+const problems = [...winter.problems, ...spring.problems]
+
 // See-through and borderless, so the scene shows behind the words.
 const block = { radius: 0, borderWidth: 0, paddingX: 10, paddingY: 6, shadow: 'none' } as const
 
-type SceneName = 'pixel-winter' | 'pixel-new-year'
+type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring'
 
 const SCENES: Record<SceneName, { source: string; alt: string }> = {
   'pixel-winter': {
@@ -37,29 +59,40 @@ const SCENES: Record<SceneName, { source: string; alt: string }> = {
     source: NEW_YEAR,
     alt: 'A pixel-art New Year night: slow fireworks over a snowy village, a fox family watching by the frozen lake',
   },
+  'pixel-spring': {
+    source: SPRING,
+    alt: 'A pixel-art spring dawn: cherry trees in bloom around a village, ducklings on the lake and a fox kit chasing a butterfly',
+  },
 }
 
 // Name a scene here to see it on any day; null lets the date choose.
 const PREVIEW: SceneName | null = null
 
-/** New Year runs from December 31 to January 3. */
+/** New Year runs from December 31 to January 3, spring from March to May; winter fills the rest for now. */
 function sceneFor(day: Date): SceneName {
   const month = day.getMonth()
   const date = day.getDate()
-  return (month === 11 && date === 31) || (month === 0 && date <= 3) ? 'pixel-new-year' : 'pixel-winter'
+  if ((month === 11 && date === 31) || (month === 0 && date <= 3)) return 'pixel-new-year'
+  return month >= 2 && month <= 4 ? 'pixel-spring' : 'pixel-winter'
 }
 
-const LOOK: ThemeSetArgs = {
-  colors: theme,
-  overrideColorScheme: 'dark',
-  style: {
-    Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 21 },
-    Heading: { fontFamily: ['mono'], fontWeight: 'bold', fontSize: 15, lineHeight: 22, color: '#ffcf6b' },
-    UserMessage: { ...block, color: '#f3f9ff', backgroundColor: '#7a2f3ab3' },
-    AssistantMessage: { ...block, color: '#f3f9ff', backgroundColor: '#0b102699' },
-    ToolUse: { color: '#c9dcf2', fontFamily: ['mono'], backgroundColor: '#0b102699', radius: 0 },
-  },
+/** One look per palette: the shapes and type stay, the colors follow the season. */
+function look(colors: ThemeSetArgs['colors'], ink: { words: string; tool: string; heading: string; mine: string; yours: string }): ThemeSetArgs {
+  return {
+    colors,
+    overrideColorScheme: 'dark',
+    style: {
+      Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 21 },
+      Heading: { fontFamily: ['mono'], fontWeight: 'bold', fontSize: 15, lineHeight: 22, color: ink.heading },
+      UserMessage: { ...block, color: ink.words, backgroundColor: ink.yours },
+      AssistantMessage: { ...block, color: ink.words, backgroundColor: ink.mine },
+      ToolUse: { color: ink.tool, fontFamily: ['mono'], backgroundColor: ink.mine, radius: 0 },
+    },
+  }
 }
+
+const COLD = look(winter.theme, { words: '#f3f9ff', tool: '#c9dcf2', heading: '#ffcf6b', mine: '#0b102699', yours: '#7a2f3ab3' })
+const BLOOM = look(spring.theme, { words: '#fff5f8', tool: '#ecd6e4', heading: '#ffd27a', mine: '#1a1230a6', yours: '#8a3463b8' })
 
 // A fireside in the snow. Silent until the person turns the theme's sound on.
 const SOUND: ThemeSound = {
@@ -85,10 +118,25 @@ async function dress($: EngineInterface) {
   const scene = PREVIEW ?? sceneFor(new Date(await $.clock.now()))
   if (scene === worn) return
   worn = scene
-  const look: ThemeSetArgs = { ...LOOK, backdrop: { scene, glass: false } }
+  const isSpring = scene === 'pixel-spring'
+  const args: ThemeSetArgs = { ...(isSpring ? BLOOM : COLD), backdrop: { scene, glass: false } }
   // A build that takes no sound refuses the whole set, so try again without it.
-  const set = await $.theme.set({ ...look, sound: SOUND }).catch(() => $.theme.set(look))
+  const set = await $.theme.set({ ...args, sound: isSpring ? BIRDSONG : SOUND }).catch(() => $.theme.set(args))
   if (!set.isDrawn) $.ui.status(set.reason)
+}
+
+// Spring: a stream, a breeze and a few birds.
+const BIRDSONG: ThemeSound = {
+  ambience: {
+    reverb: 0.35,
+    layers: [
+      { wave: 'pink', drone: true, gain: 0.07, pan: 0.2, filter: { type: 'bandpass', hz: 900, to: 1500 } },
+      { wave: 'brown', drone: true, gain: 0.08, filter: { type: 'lowpass', hz: 420 }, tremolo: { hz: 0.08, depth: 0.5 } },
+      { wave: 'sine', notes: [2600, 3100, 3500, 2900], scatter: 0.22, glide: 5, gain: 0.05, pan: -0.5, attack: 0.01, release: 0.14 },
+      { wave: 'sine', notes: [2100, 2400], scatter: 0.12, glide: -4, gain: 0.045, pan: 0.5, attack: 0.01, release: 0.22 },
+    ],
+  },
+  cues: SOUND.cues,
 }
 
 export const register: Register = on => {

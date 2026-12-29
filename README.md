@@ -12,6 +12,14 @@ It has optional sounds too: a crackling fire, soft wind and faint bells. They st
 
 From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the fox has company. The scene switches by itself. To see it on any other day, set `PREVIEW` in `hooks/register.tsx`.
 
+## Spring
+
+![The same village at dawn, with cherry trees in bloom, ducklings on the lake and a fox kit](art/spring.jpg)
+
+From March to May the snow melts and the cherry trees bloom. A fox kit chases a butterfly, ducklings cross the lake, and the app's colors turn plum and pink. The optional sounds become a stream and birdsong.
+
+Summer and autumn are not painted yet, so winter fills the rest of the year.
+
 ## Where it shows
 
 The theme draws in the Claude desktop and mobile apps, not in the terminal, and always uses dark mode.
@@ -41,7 +49,7 @@ In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add 
 
 ## Change it
 
-Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year` for the fireworks. It writes an SVG, which `hooks/scene.ts` and `hooks/new-year.ts` hold as strings.
+Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year` or `spring`. It writes an SVG, which the matching file in `hooks/` holds as a string.
 
 ## License
 
