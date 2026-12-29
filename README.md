@@ -6,6 +6,14 @@ A pixel-art winter night for Claude Code: a small village by a frozen lake, snow
 
 It has optional sounds too: a crackling fire, soft wind and faint bells. They stay silent until you press the speaker in the session's title bar.
 
+## New Year
+
+![Golden fireworks over the same village, with a fox family by the lake](art/new-year.jpg)
+
+From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the fox has company. The scene switches by itself. To see it on any other day, set `PREVIEW` in `hooks/register.tsx`.
+
+## Where it shows
+
 The theme draws in the Claude desktop and mobile apps, not in the terminal, and always uses dark mode.
 
 ## Install
@@ -33,7 +41,7 @@ In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add 
 
 ## Change it
 
-Colors, text size and message boxes are in `hooks/register.tsx`. The scene is painted by `art/scene.py`, which writes `art/scene.svg`; `hooks/scene.ts` holds that SVG as a string.
+Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year` for the fireworks. It writes an SVG, which `hooks/scene.ts` and `hooks/new-year.ts` hold as strings.
 
 ## License
 

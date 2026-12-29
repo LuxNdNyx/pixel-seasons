@@ -1,6 +1,7 @@
-import type { Register, ThemeSetArgs, ThemeSound } from 'claude-code'
+import type { EngineInterface, Register, ThemeSetArgs, ThemeSound } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
+import { NEW_YEAR } from './new-year'
 import { SCENE } from './scene'
 
 const { theme, problems } = makeColors({
@@ -25,10 +26,32 @@ const { theme, problems } = makeColors({
 // See-through and borderless, so the scene shows behind the words.
 const block = { radius: 0, borderWidth: 0, paddingX: 10, paddingY: 6, shadow: 'none' } as const
 
+type SceneName = 'pixel-winter' | 'pixel-new-year'
+
+const SCENES: Record<SceneName, { source: string; alt: string }> = {
+  'pixel-winter': {
+    source: SCENE,
+    alt: 'A pixel-art winter night: snow falling on a small village by a frozen lake, a fox out for a walk',
+  },
+  'pixel-new-year': {
+    source: NEW_YEAR,
+    alt: 'A pixel-art New Year night: slow fireworks over a snowy village, a fox family watching by the frozen lake',
+  },
+}
+
+// Name a scene here to see it on any day; null lets the date choose.
+const PREVIEW: SceneName | null = null
+
+/** New Year runs from December 31 to January 3. */
+function sceneFor(day: Date): SceneName {
+  const month = day.getMonth()
+  const date = day.getDate()
+  return (month === 11 && date === 31) || (month === 0 && date <= 3) ? 'pixel-new-year' : 'pixel-winter'
+}
+
 const LOOK: ThemeSetArgs = {
   colors: theme,
   overrideColorScheme: 'dark',
-  backdrop: { scene: 'pixel-winter', glass: false },
   style: {
     Text: { fontFamily: ['mono'], fontSize: 14, lineHeight: 21 },
     Heading: { fontFamily: ['mono'], fontWeight: 'bold', fontSize: 15, lineHeight: 22, color: '#ffcf6b' },
@@ -55,19 +78,38 @@ const SOUND: ThemeSound = {
   },
 }
 
+let worn: SceneName | undefined
+
+/** Puts on the scene for today, unless it is already on. */
+async function dress($: EngineInterface) {
+  const scene = PREVIEW ?? sceneFor(new Date(await $.clock.now()))
+  if (scene === worn) return
+  worn = scene
+  const look: ThemeSetArgs = { ...LOOK, backdrop: { scene, glass: false } }
+  // A build that takes no sound refuses the whole set, so try again without it.
+  const set = await $.theme.set({ ...look, sound: SOUND }).catch(() => $.theme.set(look))
+  if (!set.isDrawn) $.ui.status(set.reason)
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
     if (unpainted !== undefined) $.ui.toast(unpainted)
-    // A build that takes no sound refuses the whole set, so try again without it.
-    const set = await $.theme.set({ ...LOOK, sound: SOUND }).catch(() => $.theme.set(LOOK))
-    if (!set.isDrawn) $.ui.status(set.reason)
+    await dress($)
+    return next(e)
+  })
+
+  // A chat left open past midnight changes with its next message.
+  on('prompt.submit', async ($, e, next) => {
+    await dress($)
     return next(e)
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
+    const scene = SCENES[e.props.scene as SceneName]
+    if (scene === undefined) return next(e)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="A pixel-art winter night: snow falling on a small village by a frozen lake, a fox out for a walk" isInteractive />
+    return <Svg source={scene.source} alt={scene.alt} isInteractive />
   })
 }

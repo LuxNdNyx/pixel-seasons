@@ -2,6 +2,7 @@ import random, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from px import *
 
+NEW_YEAR = 'new-year' in sys.argv[1:]  # the same village, with fireworks and the fox's family
 R = random.Random(29)
 out = []
 add = out.append
@@ -58,8 +59,8 @@ def curtain(seed, base, amp, tall, cols, op):
         g.rect(x, y, 4, 1, cols[1]); g.rect(x + 1, y + 1, 2, 2, cols[2])
     for i, g in enumerate(groups):
         add(g.svg(f'class="n" opacity="{op}" style="animation-delay:-{i * 5 + seed % 7}s"'))
-curtain(11, 72, 20, 46, ['#8df5c4', '#46c99a', '#2f8f95', '#4a559f'], .34)
-curtain(41, 102, 16, 36, ['#7fe6d0', '#3aa99f', '#3a6fa5', '#5a4a9c'], .24)
+if not NEW_YEAR: curtain(11, 72, 20, 46, ['#8df5c4', '#46c99a', '#2f8f95', '#4a559f'], .34)
+if not NEW_YEAR: curtain(41, 102, 16, 36, ['#7fe6d0', '#3aa99f', '#3a6fa5', '#5a4a9c'], .24)
 
 # ---------- moon ----------
 mx, my, mr = 78, 52, 13
@@ -76,6 +77,48 @@ for j in range(-mr, mr + 1):
 for x, y, w, h in [(-7, -3, 4, 3), (-6, -4, 2, 1), (1, 2, 5, 3), (2, 5, 3, 1), (-3, 6, 3, 2), (3, -7, 3, 2), (-1, -2, 2, 1), (7, -1, 2, 2)]:
     L.rect(mx + x, my + y, w, h, '#d3caa9'); L.rect(mx + x, my + y, w, 1, '#bdb38f')
 add(L)
+
+# ---------- fireworks: each shape is painted once as seven frames, then set off in many colors ----------
+PERIOD, FRAME = 20, .42
+BURSTS = [(400, 58, 0, '#ff8fae'), (126, 84, 2, '#7fdcff'), (238, 54, 1, '#ffd27a'), (352, 92, 2, '#8df2b8'), (46, 100, 0, '#ff9a78'), (428, 84, 1, '#ffe2a0'), (174, 60, 0, '#b9a6ff'), (306, 66, 2, '#ff9df0'), (112, 96, 1, '#ffc58a'), (376, 70, 0, '#8fc8ff')]
+LAKE = []
+
+def frames(kind):
+    rays, reach, fall = [((18, 36), (10, 21)), ((14, 33),), ((13, 23), (7, 12))][kind], None, [9, 20, 7][kind]
+    rr = random.Random(kind + 3); parts = []
+    for n, r in rays:
+        parts += [((i + rr.random() * .35) / n * math.tau, r * rr.uniform(.9, 1.06)) for i in range(n)]
+    where = lambda a, r, t: (math.cos(a) * r * (1 - (1 - min(1, t)) ** 2.4), math.sin(a) * r * .94 * (1 - (1 - min(1, t)) ** 2.4) + fall * t ** 2.6)
+    for f, t in enumerate([.1, .26, .44, .62, .8, .96, 1.1]):
+        L = Layer(); tail = ([.1, .16, .2, .2, .13, .06, 0], [.1, .2, .32, .42, .42, .34, .24], [.1, .16, .18, .16, .1, .04, 0])[kind][f]
+        for i, (a, r) in enumerate(parts):
+            if f == 6 and i % 2: continue
+            for k in range(7):
+                x, y = where(a, r, max(0, t - tail * (1 - k / 6)))
+                if f > 3 and k % 2 and kind != 1: continue
+                L.px(round(x), round(y), 'currentColor')
+            x, y = where(a, r, t)
+            if f in (1, 2, 3) or (f in (4, 5) and i % 3 == 0): L.px(round(x), round(y), '#fffbe8')
+        if f == 0: L.disc(0, 0, 2, '#fffbe8')
+        yield L.svg(free=True), [1, 1, 1, 1, .9, .7, .4][f]
+
+if NEW_YEAR:
+    defs = ''
+    for kind in range(3):
+        for f, (art, o) in enumerate(frames(kind)): defs += f'<g id="{"abc"[kind]}{f}" opacity="{o}">{art}</g>'
+    L = Layer(); L.disc(0, 0, 40, 'currentColor'); defs += f'<g id="g">{L.svg(free=True)}</g>'
+    L = Layer()
+    for y, x, w in [(0, -5, 9), (2, -9, 7), (2, 3, 6), (4, -6, 14), (6, -11, 6), (6, 0, 11), (8, -4, 8), (10, -8, 5), (10, 2, 6)]: L.rect(x, y, w, 1, 'currentColor')
+    defs += f'<g id="l">{L.svg(free=True)}</g>'
+    add(f'<defs>{defs}</defs>')
+    for j, (x, y, kind, c) in enumerate(BURSTS):
+        at = j * PERIOD / len(BURSTS) - PERIOD; rest = j in (0, 1, 2)
+        s = f'<use href="#g" class="q" style="animation-delay:{at:.1f}s"/>'
+        s += f'<path class="u" stroke="#ffe9c4" d="M0 .5h1M0 1.5h1M0 3.5h1M0 6.5h1" style="animation-delay:{at:.1f}s"/>'
+        for f in range(7):
+            s += f'<use href="#{"abc"[kind]}{f}" class="k" style="{"opacity:1;" if rest and f == 4 else ""}animation-delay:{at + 1.6 + f * FRAME:.2f}s"/>'
+        add(f'<g color="{c}" transform="translate({x} {y})">{s}</g>')
+        LAKE.append(f'<g color="{c}" transform="translate({int(236 + (x - 240) * .27)} 221)"><use href="#l" class="v" style="{"opacity:.4;" if rest else ""}animation-delay:{at:.1f}s"/></g>')
 
 # shooting star, resting unseen
 L = Layer()
@@ -196,6 +239,7 @@ for x, y, w in [(190, 224, 17), (200, 226, 9), (221, 229, 24), (232, 231, 11), (
 for x, y in [(212, 221), (213, 222), (214, 222), (215, 223), (216, 223), (217, 224), (217, 225), (218, 226), (252, 228), (253, 227), (254, 227), (255, 226), (256, 226), (257, 225)]:
     L.px(x, y, '#54729f')
 add(L)
+for x in LAKE: add(x)
 GL = []  # warm pools of light, drawn over the snow
 
 # ---------- village ----------
@@ -341,10 +385,12 @@ for x in range(24, 58, 7):
     y = ground(x) + 8
     P.rect(x, y - 7, 2, 7, '#5a3a2e'); P.rect(x, y - 8, 2, 1, SN[0])
     if x < 50: P.rect(x + 2, y - 5, 5, 1, '#6e4a3a'); P.rect(x + 2, y - 2, 5, 1, '#4a2f28'); P.rect(x + 2, y - 6, 5, 1, SN[1])
+if NEW_YEAR: PARTY = ['.......yy.......', '.......pp.......', '......ppqq......', '......qqpp......', '.....pppqqq.....']
 SNOWMAN = [
     '.....kkkkkk.....', '.....kKkkkk.....', '.....kKkkkk.....', '.....rrrrrr.....', '...kkkkkkkkkk...', '....wwwwwwss....', '...wwewwewwss...', '...wwwwoowwss...',
     '...wwwwwoooss...', '...wkwwwkwwss...', '....wkkkwwss....', '...rrrrrrrrRR...', '..wrrrrrrrrRRs..', '.wwwwwwwRrwwss..', 'bwwwwwkwRrwwwss.', '.bbwwwwwwRrwsssb', '.wwwwwwwwwwwssbs', '.wwwwwkwwwwwsss.', '.wwwwwwwwwwwsss.', '..wwwwwwwwwsss..', '...wwwwwwssss...']
-P.art(127, 206, SNOWMAN, {'k': '#141b33', 'K': '#2c3863', 'r': '#e0525a', 'R': '#a8343f', 'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'o': '#ff9a47', 'b': '#5a3a2e'})
+if NEW_YEAR: SNOWMAN[:5] = PARTY
+P.art(127, 206, SNOWMAN, {'y': '#fff3bd', 'p': '#ff9df0', 'q': '#ffd24d', 'k': '#141b33', 'K': '#2c3863', 'r': '#e0525a', 'R': '#a8343f', 'w': '#f6faff', 's': '#b4c9ec', 'e': '#141b33', 'o': '#ff9a47', 'b': '#5a3a2e'})
 add(P)
 
 # rabbit by the woodpile
@@ -373,15 +419,69 @@ FOX = [
 fpal['e'] = '#1a1018'
 TA = ['.......ww.', '......wwws', '.....Owwws', '....OOowss', '...OOoood.', '..Oooood..', 'ooooood...', 'oooodd....', 'ood.......']
 TB = ['..........', '........ww', '......wwws', '.....Owwws', '....OOowss', '..OOoooss.', 'ooooood...', 'ooooodd...', 'ood.......']
-X, Y = 362, 214
-for i, (x, y) in enumerate([(392, 228), (398, 229), (405, 228), (412, 227), (420, 227), (428, 225), (437, 225), (446, 223)]):
-    S = Layer() if i == 0 else S
-    S.rect(x, y + (i % 2), 2, 1, '#33497a')
-add(S)
-F = Layer(); F.rect(X + 5, Y + 15, 19, 1, '#33497a'); F.art(X, Y, FOX, fpal); add(F)
-F = Layer(); F.art(X + 17, Y - 1, TA, fpal); add(F.svg('class="w1"'))
-F = Layer(); F.art(X + 17, Y - 1, TB, fpal); add(F.svg('class="w2" opacity="0"'))
-F = Layer(); F.px(X + 3, Y + 4, '#d9742f'); F.px(X + 6, Y + 4, '#d9742f'); add(F.svg('class="bl" opacity="0"'))
+if not NEW_YEAR:
+    X, Y = 362, 214
+    for i, (x, y) in enumerate([(392, 228), (398, 229), (405, 228), (412, 227), (420, 227), (428, 225), (437, 225), (446, 223)]):
+        S = Layer() if i == 0 else S
+        S.rect(x, y + (i % 2), 2, 1, '#33497a')
+    add(S)
+    F = Layer(); F.rect(X + 5, Y + 15, 19, 1, '#33497a'); F.art(X, Y, FOX, fpal); add(F)
+    F = Layer(); F.art(X + 17, Y - 1, TA, fpal); add(F.svg('class="w1"'))
+    F = Layer(); F.art(X + 17, Y - 1, TB, fpal); add(F.svg('class="w2" opacity="0"'))
+    F = Layer(); F.px(X + 3, Y + 4, '#d9742f'); F.px(X + 6, Y + 4, '#d9742f'); add(F.svg('class="bl" opacity="0"'))
+else:
+    fpal['c'] = '#7a3526'
+    SIT = [
+        '....k....k.......',
+        '....ok..ok.......',
+        '....oOooOo.......',
+        '...oOOOOooo......',
+        '..ooeOOOeoo......',
+        '..wwwOOwwoo......',
+        '...wwnnwwoo......',
+        '....wwwwooo......',
+        '....wwwooooo.....',
+        '...wwwwoOoooo....',
+        '...wwwwOOooooo...',
+        '...owwwOOooooo...',
+        '...oowoOOoooood..',
+        '...oo.oOOoooood..',
+        '...oo.oOoooooodd.',
+        '...oo.oooooooodd.',
+        '...kk.kkoooooddd.']
+    TAIL = ['.....ooo..', '...Ooooood', 'wwOooooodd', 'wwwsooodd.', '.sss......']
+    NAP = [
+        '.......oooo..',
+        '.k.k.ooOOOoo.',
+        '.oo.oOOOOOooo',
+        'oOOoOOOoooood',
+        'occOooooooood',
+        'nwwoowwwwoodd',
+        '.wwwwwwwwsdd.']
+    LOOK = [
+        '.k...k...',
+        '.oo.oo...',
+        '.oOOOo...',
+        'oeOOeoo..',
+        'wwnwwoo..',
+        '.wwwoo...',
+        '..wwooo..',
+        '..wwOooo.',
+        '..oooood.',
+        '..k.kowws']
+    def put(rows, x, y, cls='', flip=False, line=None):
+        F = Layer()
+        if line:
+            for i, j in ((-1, 0), (1, 0), (0, -1)): F.art(x + i, y + j, rows, dict.fromkeys(fpal, line), flip)
+        F.art(x, y, rows, fpal, flip); add(F.svg(f'class="{cls}"') if cls else F)
+    F = Layer(); F.rect(349, 229, 46, 1, '#33497a'); F.rect(353, 230, 36, 1, '#3d5487'); add(F)
+    put(SIT, 351, 212, flip=True); put(SIT, 373, 212)
+    put(TAIL, 351, 224, 'w3', True); put(TAIL, 380, 224)
+    F = Layer()
+    for x in (362, 366, 377, 381): F.px(x - (x < 370), 216, '#d9742f')
+    add(F.svg('class="bl" opacity="0"'))
+    put(LOOK, 366, 215, line='#a34d24'); put(NAP, 357, 223, line='#a34d24'); put(NAP, 370, 224, flip=True, line='#a34d24')
+    F = Layer(); F.px(362, 222, '#c9d8f5'); F.rect(364, 219, 2, 1, '#c9d8f5'); F.px(365, 220, '#c9d8f5'); F.rect(364, 221, 2, 1, '#c9d8f5'); add(F.svg('class="zz" opacity="0"'))
 
 # ---------- warm light ----------
 for scale, o in ((1.7, .06), (1.2, .08), (.8, .10)):
@@ -440,9 +540,15 @@ css = (
     '@keyframes w1{0%,60%,80%{opacity:1}50%,70%,90%{opacity:0}}@keyframes w2{0%,60%,80%{opacity:0}50%,70%,90%{opacity:1}}'
     '@keyframes bl{0%,97%{opacity:0}94%{opacity:1}}'
     '@keyframes f1{to{transform:translate(-20px,270px)}}@keyframes f2{to{transform:translate(-45px,270px)}}@keyframes f3{to{transform:translate(-80px,270px)}}')
+if NEW_YEAR: css += (
+    '.k,.u,.q,.v{opacity:0}.k{animation:k 20s steps(3) infinite}.u{animation:u 20s steps(16) infinite}.q{animation:q 20s steps(5) infinite}.v{animation:v 20s steps(5) infinite}'
+    '.w3{animation:h 6s steps(1) infinite}.zz{animation:zz 7s steps(6) infinite}'
+    '@keyframes k{0%,2.6%{opacity:1}5%,100%{opacity:0}}@keyframes u{0%{opacity:.8;transform:translateY(115px)}8%{opacity:.8;transform:none}8.1%,100%{opacity:0;transform:none}}'
+    '@keyframes q{0%,8%{opacity:0}11%{opacity:.055}24%,100%{opacity:0}}@keyframes v{0%,8%{opacity:0}11%{opacity:.6}27%,100%{opacity:0}}'
+    '@keyframes zz{0%{opacity:0;transform:none}30%{opacity:.8}100%{opacity:0;transform:translate(4px,-9px)}}')
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">'
        f'<style>{css}</style>{"".join(out)}</svg>')
 if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
-    open(os.path.join(here, 'scene.svg'), 'w').write(svg)
+    open(os.path.join(here, 'new-year.svg' if NEW_YEAR else 'scene.svg'), 'w').write(svg)
     print('length', len(svg), 'paths', svg.count('<path'), 'sizes', [(i, len(o)) for i, o in enumerate(out) if len(o) > 2500])

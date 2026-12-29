@@ -52,9 +52,9 @@ class Layer:
                 if i * i + j * j <= r * r + r * .6:
                     self.p[(cx + i, cy + j)] = c
 
-    def svg(self, attrs='', hidden=()):
+    def svg(self, attrs='', hidden=(), free=False):
         """Colors go from most used to least; each may run under the ones drawn later."""
-        shown = {k: c for k, c in self.p.items() if k not in hidden and 0 <= k[1] < H and 0 <= k[0] < W} if not attrs else self.p
+        shown = {k: c for k, c in self.p.items() if k not in hidden and 0 <= k[1] < H and 0 <= k[0] < W} if not (attrs or free) else self.p
         count = {}
         for c in shown.values():
             count[c] = count.get(c, 0) + 1
