@@ -8,11 +8,21 @@ The seasons tell one story: a fox kit in spring grows up over the summer, meets 
 
 It has optional sounds too: a crackling fire, soft wind and faint bells. They stay silent until you press the speaker in the session's title bar.
 
+## Pick a season
+
+The scene follows the calendar by itself. To choose one, type:
+
+- `/season spring` (or `summer`, `autumn`, `winter`, `new-year`) to switch
+- `/season` to see which scene is on
+- `/season auto` to follow the calendar again
+
+Your pick is remembered in every chat until you change it.
+
 ## New Year
 
 ![Golden fireworks over the same village, with a fox family by the lake](art/new-year.jpg)
 
-From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the foxes have a family. The scene switches by itself. To see it on any other day, set `PREVIEW` in `hooks/register.tsx`.
+From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the foxes have a family.
 
 ## Spring
 
@@ -70,7 +80,7 @@ claude plugin marketplace remove pixel-winter
 
 ## Change it
 
-Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year`, `spring`, `summer` or `autumn`. It writes an SVG, which the matching file in `hooks/` holds as a string.
+Colors, text size and message boxes are in `hooks/register.tsx`. If the panels hide too much of the scene, or too little, change `GLASS` there. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year`, `spring`, `summer` or `autumn`. It writes an SVG, which the matching file in `hooks/` holds as a string.
 
 ## License
 

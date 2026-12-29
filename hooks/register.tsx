@@ -113,8 +113,18 @@ const SCENES: Record<SceneName, { source: string; alt: string }> = {
   },
 }
 
-// Name a scene here to see it on any day; null lets the date choose.
-const PREVIEW: SceneName | null = null
+// What a person may type after /season, and the scene it means.
+const PICKS: Record<string, SceneName> = {
+  winter: 'pixel-winter',
+  'new-year': 'pixel-new-year',
+  newyear: 'pixel-new-year',
+  spring: 'pixel-spring',
+  summer: 'pixel-summer',
+  autumn: 'pixel-autumn',
+  fall: 'pixel-autumn',
+}
+const CHOICES = 'winter, new-year, spring, summer, autumn, or auto to follow the calendar'
+const nameOf = (scene: SceneName) => (scene === 'pixel-new-year' ? 'New Year' : scene.slice('pixel-'.length))
 
 /** New Year runs from December 31 to January 3, spring from March to May, summer from June to August, autumn from September to November. */
 function sceneFor(day: Date): SceneName {
@@ -206,26 +216,55 @@ const RUSTLE: ThemeSound = {
   cues: SOUND.cues,
 }
 
-const WEAR: Record<SceneName, { look: ThemeSetArgs; sound: ThemeSound }> = {
-  'pixel-winter': { look: COLD, sound: SOUND },
-  'pixel-new-year': { look: COLD, sound: SOUND },
-  'pixel-spring': { look: BLOOM, sound: BIRDSONG },
-  'pixel-summer': { look: DUSK, sound: CRICKETS },
-  'pixel-autumn': { look: HARVEST, sound: RUSTLE },
+// `tint` is the season's dark: it goes behind words the message boxes don't cover.
+const WEAR: Record<SceneName, { look: ThemeSetArgs; sound: ThemeSound; tint: string }> = {
+  'pixel-winter': { look: COLD, sound: SOUND, tint: '#0b1026' },
+  'pixel-new-year': { look: COLD, sound: SOUND, tint: '#0b1026' },
+  'pixel-spring': { look: BLOOM, sound: BIRDSONG, tint: '#1a1230' },
+  'pixel-summer': { look: DUSK, sound: CRICKETS, tint: '#0b1c2c' },
+  'pixel-autumn': { look: HARVEST, sound: RUSTLE, tint: '#24182a' },
 }
+
+// How much of the tint lies over the scene behind the app's own panels: 0 is clear, 1 hides it. No blur, so the pixels stay crisp.
+const GLASS = 0.6
 
 let worn: SceneName | undefined
 
-/** Puts on the scene for today, unless it is already on. */
-async function dress($: EngineInterface) {
-  const scene = PREVIEW ?? sceneFor(new Date(await $.clock.now()))
-  if (scene === worn) return
+/** The scene picked with /season, kept for every chat; undefined while the calendar chooses. */
+async function picked($: EngineInterface): Promise<SceneName | undefined> {
+  const kept = await $.store.get('season').catch(() => undefined)
+  return typeof kept === 'string' && Object.hasOwn(SCENES, kept) ? (kept as SceneName) : undefined
+}
+
+/** Puts on the picked scene, or today's, unless it is already on. Resolves why it isn't drawn, if so. */
+async function dress($: EngineInterface): Promise<string | undefined> {
+  const scene = (await picked($)) ?? sceneFor(new Date(await $.clock.now()))
+  if (scene === worn) return undefined
   worn = scene
-  const { look: colors, sound } = WEAR[scene]
-  const args: ThemeSetArgs = { ...colors, backdrop: { scene, glass: false } }
+  const { look: colors, sound, tint } = WEAR[scene]
+  const args: ThemeSetArgs = { ...colors, backdrop: { scene, glass: { blur: 0, tint, opacity: GLASS } } }
   // A build that takes no sound refuses the whole set, so try again without it.
   const set = await $.theme.set({ ...args, sound }).catch(() => $.theme.set(args))
-  if (!set.isDrawn) $.ui.status(set.reason)
+  if (set.isDrawn) return undefined
+  $.ui.status(set.reason)
+  return set.reason
+}
+
+/** Answers /season: switches and remembers, or says what is on. */
+async function season($: EngineInterface, typed: string): Promise<string> {
+  const word = typed.trim().toLowerCase().replace(/\s+/g, '-')
+  if (word === '') {
+    const kept = await picked($)
+    const scene = kept ?? sceneFor(new Date(await $.clock.now()))
+    return `Showing ${nameOf(scene)}${kept === undefined ? ', following the calendar' : ', picked with /season'}. Choose ${CHOICES}.`
+  }
+  const isAuto = word === 'auto'
+  if (!isAuto && !Object.hasOwn(PICKS, word)) return `There is no "${typed.trim()}" season. Choose ${CHOICES}.`
+  const isKept = await (isAuto ? $.store.delete('season') : $.store.set('season', PICKS[word])).then(() => true, () => false)
+  if (!isKept) return "Your pick couldn't be saved, so nothing changed. Try again in a moment."
+  const reason = await dress($)
+  const now = isAuto ? `Following the calendar again: ${nameOf(sceneFor(new Date(await $.clock.now())))}.` : `Switched to ${nameOf(PICKS[word]!)}. Use /season auto to follow the calendar again.`
+  return reason === undefined ? now : `${now} It isn't drawn here: ${reason}`
 }
 
 export const register: Register = on => {
@@ -233,13 +272,35 @@ export const register: Register = on => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
     if (unpainted !== undefined) $.ui.toast(unpainted)
     await dress($)
+    // The scene matters more than the command, so a refused name stops nothing.
+    await $.command
+      .register({
+        name: 'season',
+        description: 'Pick the Pixel Seasons scene, or go back to the calendar',
+        argumentHint: '[winter|new-year|spring|summer|autumn|auto]',
+        immediate: true,
+      })
+      .catch(() => undefined)
     return next(e)
   })
 
-  // A chat left open past midnight changes with its next message.
+  on('command.run', { command: 'season' }, async ($, e) => ({ text: await season($, e.args), isTextDisplayOnly: true }))
+
+  // A chat left open past midnight, or while another one picks a season, changes with its next message.
   on('prompt.submit', async ($, e, next) => {
     await dress($)
     return next(e)
+  })
+
+  // What a slash command prints has no box of its own, so it gets one like the messages have.
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if ((e.surface !== 'desktop' && e.surface !== 'mobile') || worn === undefined) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return (
+      <Box backgroundColor={`${WEAR[worn].tint}b3`} paddingX={1}>
+        {await next(e)}
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
