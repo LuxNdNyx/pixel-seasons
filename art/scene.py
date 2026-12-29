@@ -586,6 +586,7 @@ FOX = [
     '......kk.kk.....kk.kk...',
     '......k..k......k..k....']
 fpal['e'] = '#1a1018'
+OTHER = {**fpal, 'o': '#cf5530', 'O': '#ee7f4e', 'd': '#9c3a2a', 's': '#e6cfc4'}  # the redder fox from across the lake
 TA = ['.......ww.', '......wwws', '.....Owwws', '....OOowss', '...OOoood.', '..Oooood..', 'ooooood...', 'oooodd....', 'ood.......']
 TB = ['..........', '........ww', '......wwws', '.....Owwws', '....OOowss', '..OOoooss.', 'ooooood...', 'ooooodd...', 'ood.......']
 SIT = [
@@ -619,10 +620,14 @@ if MODE == 'winter':
         S = Layer() if i == 0 else S
         S.rect(x, y + (i % 2), 2, 1, '#33497a')
     add(S)
-    F = Layer(); F.rect(X + 5, Y + 15, 19, 1, '#33497a'); F.art(X, Y, FOX, fpal); add(F)
-    F = Layer(); F.art(X + 17, Y - 1, TA, fpal); add(F.svg('class="w1"'))
-    F = Layer(); F.art(X + 17, Y - 1, TB, fpal); add(F.svg('class="w2" opacity="0"'))
-    F = Layer(); F.px(X + 3, Y + 4, '#d9742f'); F.px(X + 6, Y + 4, '#d9742f'); add(F.svg('class="bl" opacity="0"'))
+    S = Layer()  # and a second line of prints
+    for i, (x, y) in enumerate([(424, 230), (430, 229), (437, 230), (444, 229), (451, 227)]): S.rect(x, y + (i % 2), 2, 1, '#33497a')
+    add(S)
+    for X, Y, pal, lid, late in ((394, 215, OTHER, '#b8492a', 'style="animation-delay:-3.4s"'), (362, 214, fpal, '#d9742f', '')):
+        F = Layer(); F.rect(X + 5, Y + 15, 19, 1, '#33497a'); F.art(X, Y, FOX, pal); add(F)
+        F = Layer(); F.art(X + 17, Y - 1, TA, pal); add(F.svg(f'class="w1" {late}'))
+        F = Layer(); F.art(X + 17, Y - 1, TB, pal); add(F.svg(f'class="w2" opacity="0" {late}'))
+        F = Layer(); F.px(X + 3, Y + 4, lid); F.px(X + 6, Y + 4, lid); add(F.svg(f'class="bl" opacity="0" {late}'))
 elif SUMMER:
     TEEN = [
         '.k....k.............',
@@ -660,7 +665,6 @@ elif SUMMER:
 elif AUTUMN:
     # fully grown, with somebody looking back from the other shore
     pools()
-    OTHER = {**fpal, 'o': '#cf5530', 'O': '#ee7f4e', 'd': '#9c3a2a', 's': '#e6cfc4'}
     F = Layer(); F.rect(354, 230, 24, 1, '#403f31'); F.rect(93, 230, 24, 1, '#403f31'); add(F)
     put(SIT, 354, 213); put(TAIL, 361, 225, 'w3')
     put(SIT, 100, 213, flip=True, pal=OTHER); put(TAIL, 100, 225, 'w3 lt', True, pal=OTHER)
@@ -730,12 +734,12 @@ else:
         '..oooood.',
         '..k.kowws']
     F = Layer(); F.rect(349, 229, 46, 1, '#33497a'); F.rect(353, 230, 36, 1, '#3d5487'); add(F)
-    put(SIT, 351, 212, flip=True); put(SIT, 373, 212)
-    put(TAIL, 351, 224, 'w3', True); put(TAIL, 380, 224)
+    put(SIT, 351, 212, flip=True, pal=OTHER); put(SIT, 373, 212)
+    put(TAIL, 351, 224, 'w3', True, pal=OTHER); put(TAIL, 380, 224)
     F = Layer()
-    for x in (362, 366, 377, 381): F.px(x - (x < 370), 216, '#d9742f')
+    for x in (362, 366, 377, 381): F.px(x - (x < 370), 216, '#b8492a' if x < 370 else '#d9742f')
     add(F.svg('class="bl" opacity="0"'))
-    put(LOOK, 366, 215, line='#a34d24'); put(NAP, 357, 223, line='#a34d24'); put(NAP, 370, 224, flip=True, line='#a34d24')
+    put(LOOK, 366, 215, line='#a34d24'); put(NAP, 357, 223, line='#a34d24'); put(NAP, 370, 224, flip=True, line='#a34d24', pal={**OTHER, 'c': fpal['c']})
     F = Layer(); F.px(362, 222, '#c9d8f5'); F.rect(364, 219, 2, 1, '#c9d8f5'); F.px(365, 220, '#c9d8f5'); F.rect(364, 221, 2, 1, '#c9d8f5'); add(F.svg('class="zz" opacity="0"'))
 
 # ---------- warm light ----------

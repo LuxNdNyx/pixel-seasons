@@ -93,7 +93,7 @@ type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring' | 'pixel-sum
 const SCENES: Record<SceneName, { source: string; alt: string }> = {
   'pixel-winter': {
     source: SCENE,
-    alt: 'A pixel-art winter night: snow falling on a small village by a frozen lake, a fox out for a walk',
+    alt: 'A pixel-art winter night: snow falling on a small village by a frozen lake, two foxes out for a walk',
   },
   'pixel-new-year': {
     source: NEW_YEAR,

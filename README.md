@@ -1,8 +1,10 @@
 # Pixel Winter ❄️
 
-![A pixel-art village by a frozen lake at night, with snowy mountains, an aurora and a fox](art/preview.jpg)
+![A pixel-art village by a frozen lake at night, with snowy mountains, an aurora and two foxes](art/preview.jpg)
 
-A pixel-art winter night for Claude Code: a small village by a frozen lake, snowy mountains, a shimmering aurora and falling snow. Look for the fox, the rabbit and the shooting star. Message boxes are see-through, so the scene stays in view.
+A pixel-art village for Claude Code that changes with the season. In winter there are snowy mountains, a shimmering aurora and falling snow. Look for the foxes, the rabbit and the shooting star. Message boxes are see-through, so the scene stays in view.
+
+The seasons tell one story: a fox kit in spring grows up over the summer, meets someone in autumn, walks home with them in winter and has a family by New Year. Then it starts again.
 
 It has optional sounds too: a crackling fire, soft wind and faint bells. They stay silent until you press the speaker in the session's title bar.
 
@@ -10,7 +12,7 @@ It has optional sounds too: a crackling fire, soft wind and faint bells. They st
 
 ![Golden fireworks over the same village, with a fox family by the lake](art/new-year.jpg)
 
-From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the fox has company. The scene switches by itself. To see it on any other day, set `PREVIEW` in `hooks/register.tsx`.
+From December 31 to January 3 the village celebrates: slow fireworks glint on the frozen lake, and the foxes have a family. The scene switches by itself. To see it on any other day, set `PREVIEW` in `hooks/register.tsx`.
 
 ## Spring
 
