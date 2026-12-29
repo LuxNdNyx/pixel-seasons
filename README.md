@@ -15,8 +15,11 @@ The scene follows the calendar by itself. To choose one, type:
 - `/season spring` (or `summer`, `autumn`, `winter`, `new-year`) to switch
 - `/season` to see which scene is on
 - `/season auto` to follow the calendar again
+- `/season off` to turn the theme off
 
 Your pick is remembered in every chat until you change it.
+
+Before you disable or uninstall the theme, type `/season off`. The app can keep a theme's colors after the plugin is gone, and this tells it to clear them.
 
 ## New Year
 

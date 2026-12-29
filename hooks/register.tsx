@@ -123,7 +123,7 @@ const PICKS: Record<string, SceneName> = {
   autumn: 'pixel-autumn',
   fall: 'pixel-autumn',
 }
-const CHOICES = 'winter, new-year, spring, summer, autumn, or auto to follow the calendar'
+const CHOICES = 'winter, new-year, spring, summer, autumn, auto to follow the calendar, or off'
 const nameOf = (scene: SceneName) => (scene === 'pixel-new-year' ? 'New Year' : scene.slice('pixel-'.length))
 
 /** New Year runs from December 31 to January 3, spring from March to May, summer from June to August, autumn from September to November. */
@@ -230,24 +230,36 @@ const GLASS = 0.6
 
 let worn: SceneName | undefined
 
-/** The scene picked with /season, kept for every chat; undefined while the calendar chooses. */
-async function picked($: EngineInterface): Promise<SceneName | undefined> {
+/** What /season last chose, kept for every chat: a scene, 'off', or undefined while the calendar chooses. */
+async function picked($: EngineInterface): Promise<SceneName | 'off' | undefined> {
   const kept = await $.store.get('season').catch(() => undefined)
+  if (kept === 'off') return 'off'
   return typeof kept === 'string' && Object.hasOwn(SCENES, kept) ? (kept as SceneName) : undefined
+}
+
+/** Takes the look off. The app keeps the last palette it was given, in every chat, until it is told to clear it. */
+async function takeOff($: EngineInterface): Promise<void> {
+  worn = undefined
+  await $.theme.clear()
 }
 
 /** Puts on the picked scene, or today's, unless it is already on. Resolves why it isn't drawn, if so. */
 async function dress($: EngineInterface): Promise<string | undefined> {
-  const scene = (await picked($)) ?? sceneFor(new Date(await $.clock.now()))
+  const kept = await picked($)
+  if (kept === 'off') {
+    // Clear only a look this chat put on: another mod's theme may stand here.
+    if (worn !== undefined) await takeOff($)
+    return undefined
+  }
+  const scene = kept ?? sceneFor(new Date(await $.clock.now()))
   if (scene === worn) return undefined
   worn = scene
   const { look: colors, sound, tint } = WEAR[scene]
   const args: ThemeSetArgs = { ...colors, backdrop: { scene, glass: { blur: 0, tint, opacity: GLASS } } }
   // A build that takes no sound refuses the whole set, so try again without it.
   const set = await $.theme.set({ ...args, sound }).catch(() => $.theme.set(args))
-  if (set.isDrawn) return undefined
-  $.ui.status(set.reason)
-  return set.reason
+  // A theme with a request id is kept for an app that is still connecting, as at the start of a chat: nothing is wrong.
+  return set.isDrawn || set.requestId !== undefined ? undefined : set.reason
 }
 
 /** Answers /season: switches and remembers, or says what is on. */
@@ -255,8 +267,14 @@ async function season($: EngineInterface, typed: string): Promise<string> {
   const word = typed.trim().toLowerCase().replace(/\s+/g, '-')
   if (word === '') {
     const kept = await picked($)
+    if (kept === 'off') return `Pixel Seasons is off. Choose ${CHOICES}.`
     const scene = kept ?? sceneFor(new Date(await $.clock.now()))
     return `Showing ${nameOf(scene)}${kept === undefined ? ', following the calendar' : ', picked with /season'}. Choose ${CHOICES}.`
+  }
+  if (word === 'off') {
+    const isSaved = await $.store.set('season', 'off').then(() => true, () => false)
+    await takeOff($)
+    return isSaved ? 'Pixel Seasons is off. Use /season auto to bring it back.' : "Pixel Seasons is off in this chat, but that couldn't be saved for the others."
   }
   const isAuto = word === 'auto'
   if (!isAuto && !Object.hasOwn(PICKS, word)) return `There is no "${typed.trim()}" season. Choose ${CHOICES}.`
@@ -276,8 +294,8 @@ export const register: Register = on => {
     await $.command
       .register({
         name: 'season',
-        description: 'Pick the Pixel Seasons scene, or go back to the calendar',
-        argumentHint: '[winter|new-year|spring|summer|autumn|auto]',
+        description: 'Pick the Pixel Seasons scene, follow the calendar, or turn it off',
+        argumentHint: '[winter|new-year|spring|summer|autumn|auto|off]',
         immediate: true,
       })
       .catch(() => undefined)
