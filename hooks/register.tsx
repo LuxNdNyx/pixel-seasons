@@ -1,6 +1,7 @@
 import type { EngineInterface, Register, ThemeSetArgs, ThemeSound } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
+import { AUTUMN } from './autumn'
 import { NEW_YEAR } from './new-year'
 import { SCENE } from './scene'
 import { SPRING } from './spring'
@@ -63,12 +64,31 @@ const summer = makeColors({
   },
 })
 
-const problems = [...winter.problems, ...spring.problems, ...summer.problems]
+const autumn = makeColors({
+  label: 'Pixel autumn',
+  only: 'dark',
+  roles: { accent: '#f5a04a', danger: '#ff7d68', success: '#b3c26a', warning: '#ffd27a', pro: '#d3a8e0' },
+  dark: {
+    gray: {
+      anchors: {
+        'surface-0': '#271c28',
+        'surface-1': '#312431',
+        'surface-2': '#3c2d39',
+        'surface-3': '#44333f',
+        'text-primary': '#fff6e8',
+        'text-secondary': '#efdcc8',
+        'text-muted': '#d6bfac',
+      },
+    },
+  },
+})
+
+const problems = [...winter.problems, ...spring.problems, ...summer.problems, ...autumn.problems]
 
 // See-through and borderless, so the scene shows behind the words.
 const block = { radius: 0, borderWidth: 0, paddingX: 10, paddingY: 6, shadow: 'none' } as const
 
-type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring' | 'pixel-summer'
+type SceneName = 'pixel-winter' | 'pixel-new-year' | 'pixel-spring' | 'pixel-summer' | 'pixel-autumn'
 
 const SCENES: Record<SceneName, { source: string; alt: string }> = {
   'pixel-winter': {
@@ -87,18 +107,23 @@ const SCENES: Record<SceneName, { source: string; alt: string }> = {
     source: SUMMER,
     alt: 'A pixel-art summer dusk: fireflies over a village and a small beach, a leggy young fox leaping after one',
   },
+  'pixel-autumn': {
+    source: AUTUMN,
+    alt: 'A pixel-art autumn afternoon: falling leaves, a scarecrow and pumpkins, and two foxes looking at each other across the lake',
+  },
 }
 
 // Name a scene here to see it on any day; null lets the date choose.
 const PREVIEW: SceneName | null = null
 
-/** New Year runs from December 31 to January 3, spring from March to May, summer from June to August; winter fills the rest for now. */
+/** New Year runs from December 31 to January 3, spring from March to May, summer from June to August, autumn from September to November. */
 function sceneFor(day: Date): SceneName {
   const month = day.getMonth()
   const date = day.getDate()
   if ((month === 11 && date === 31) || (month === 0 && date <= 3)) return 'pixel-new-year'
   if (month >= 2 && month <= 4) return 'pixel-spring'
-  return month >= 5 && month <= 7 ? 'pixel-summer' : 'pixel-winter'
+  if (month >= 5 && month <= 7) return 'pixel-summer'
+  return month >= 8 && month <= 10 ? 'pixel-autumn' : 'pixel-winter'
 }
 
 /** One look per palette: the shapes and type stay, the colors follow the season. */
@@ -120,6 +145,7 @@ const COLD = look(winter.theme, { words: '#f3f9ff', tool: '#c9dcf2', heading: '#
 const BLOOM = look(spring.theme, { words: '#fff5f8', tool: '#ecd6e4', heading: '#ffd27a', mine: '#1a1230a6', yours: '#8a3463b8' })
 
 const DUSK = look(summer.theme, { words: '#fff8e6', tool: '#e8dfc6', heading: '#ffcf6b', mine: '#0b1c2ca6', yours: '#8a4a28c0' })
+const HARVEST = look(autumn.theme, { words: '#fff6e8', tool: '#efdcc8', heading: '#ffd27a', mine: '#24182aa8', yours: '#8c3f26c0' })
 
 // A fireside in the snow. Silent until the person turns the theme's sound on.
 const SOUND: ThemeSound = {
@@ -166,11 +192,26 @@ const CRICKETS: ThemeSound = {
   cues: SOUND.cues,
 }
 
+// Autumn: wind in dry leaves, a crackling hearth and geese far off.
+const RUSTLE: ThemeSound = {
+  ambience: {
+    reverb: 0.35,
+    layers: [
+      { wave: 'pink', drone: true, gain: 0.08, pan: -0.2, filter: { type: 'bandpass', hz: 1800, to: 2600 }, tremolo: { hz: 0.11, depth: 0.8 } },
+      { wave: 'brown', drone: true, gain: 0.12, filter: { type: 'lowpass', hz: 340 }, tremolo: { hz: 0.06, depth: 0.5 } },
+      { wave: 'crackle', drone: true, gain: 0.07, pan: 0.35, filter: { type: 'lowpass', hz: 2800 } },
+      { wave: 'triangle', notes: [392, 440, 415], scatter: 0.06, glide: -3, gain: 0.03, pan: 0.5, attack: 0.04, release: 0.3 },
+    ],
+  },
+  cues: SOUND.cues,
+}
+
 const WEAR: Record<SceneName, { look: ThemeSetArgs; sound: ThemeSound }> = {
   'pixel-winter': { look: COLD, sound: SOUND },
   'pixel-new-year': { look: COLD, sound: SOUND },
   'pixel-spring': { look: BLOOM, sound: BIRDSONG },
   'pixel-summer': { look: DUSK, sound: CRICKETS },
+  'pixel-autumn': { look: HARVEST, sound: RUSTLE },
 }
 
 let worn: SceneName | undefined

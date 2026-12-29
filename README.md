@@ -24,7 +24,11 @@ From March to May the snow melts and the cherry trees bloom. A fox kit chases a 
 
 From June to August the sun sets behind the mountains and fireflies come out. The kit has grown into a leggy teenager that leaps after one and misses. The app's colors turn deep teal, and the optional sounds become crickets and quiet water.
 
-Autumn is not painted yet, so winter fills those months.
+## Autumn
+
+![The same village at golden hour, with red maples, pumpkins, a scarecrow and two foxes](art/autumn.jpg)
+
+From September to November the leaves come down and the geese fly south. The fox is fully grown, and a second fox looks back from across the lake. The app's colors turn warm plum and amber, and the optional sounds become wind in dry leaves and a crackling hearth.
 
 ## Where it shows
 
@@ -55,7 +59,7 @@ In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add 
 
 ## Change it
 
-Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year`, `spring` or `summer`. It writes an SVG, which the matching file in `hooks/` holds as a string.
+Colors, text size and message boxes are in `hooks/register.tsx`. The scenes are painted by `art/scene.py`: run it alone for winter, or with `new-year`, `spring`, `summer` or `autumn`. It writes an SVG, which the matching file in `hooks/` holds as a string.
 
 ## License
 
